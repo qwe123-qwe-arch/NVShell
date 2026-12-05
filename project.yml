@@ -11,17 +11,19 @@ targets:
     dependencies:
       - framework: vendor/opencv2.framework
         embed: false
+    info:
+      path: NVShell/Info.plist
+      properties:
+        CFBundleDisplayName: NV Shell
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSPhotoLibraryUsageDescription: 需要访问相册以导入视频素材
+        NSPhotoLibraryAddUsageDescription: 导出视频需要写入相册权限
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.nv.shell
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: NV Shell
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 需要访问相册以导入视频素材
-        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: 导出视频需要写入相册权限
-        INFOPLIST_KEY_UIFileSharingEnabled: YES
-        INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         SWIFT_OBJC_BRIDGING_HEADER: NVShell/NVShell-Bridging-Header.h
