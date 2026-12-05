@@ -95,9 +95,10 @@ struct ContentView: View {
             Text("特效").tag(2)
             Text("曲线").tag(3)
             Text("木偶").tag(4)
+            Text("跟踪").tag(5)
         }
         .pickerStyle(.segmented)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 10)
         .padding(.top, 10)
     }
 
@@ -112,8 +113,10 @@ struct ContentView: View {
             EffectsPanel(model: model)
         case 3:
             CurveEditorView(model: model)
-        default:
+        case 4:
             PuppetView(model: model)
+        default:
+            CameraTrackView(model: model)
         }
     }
 
