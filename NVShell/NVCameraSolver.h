@@ -1,5 +1,7 @@
 #import <Foundation/Foundation.h>
 
+NS_ASSUME_NONNULL_BEGIN
+
 @interface NVReconstructResult : NSObject
 @property (nonatomic, strong) NSArray<NSNumber *> *cameraPath;
 @property (nonatomic, strong) NSArray<NSNumber *> *points;
@@ -9,7 +11,9 @@
 @end
 
 @interface NVCameraSolver : NSObject
-+ (NVReconstructResult *)reconstructVideo:(NSString *)path
-                                maxFrames:(NSInteger)maxFrames
-                                 progress:(void (^)(double value))progress;
++ (nullable NVReconstructResult *)reconstructVideo:(NSString *)path
+                                        maxFrames:(NSInteger)maxFrames
+                                         progress:(void (^_Nullable)(double value))progress;
 @end
+
+NS_ASSUME_NONNULL_END
