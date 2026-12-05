@@ -21,15 +21,16 @@
     result.points = @[];
     result.framesUsed = 0;
     result.inlierRatio = 0;
+    result.message = @"未开始";
 
-    cv::VideoCapture cap(std::string([path UTF8String]));
+    const char *filePath = [[path copy] UTF8String];
+    cv::VideoCapture cap(cv::String(filePath));
     if (!cap.isOpened()) {
         result.message = @"无法打开视频";
         return result;
     }
 
     cv::Ptr<cv::ORB> orb = cv::ORB::create(2000);
-    cv::Mat prevGray;
     cv::Mat prevDesc;
     std::vector<cv::Point2f> prevPts;
     cv::Mat prevR = cv::Mat::eye(3, 3, CV_64F);
@@ -147,7 +148,6 @@
             }
         }
 
-        prevGray = gray.clone();
         prevDesc = desc;
         prevPts.clear();
         for (size_t i = 0; i < keypoints.size(); i++) {
@@ -165,12 +165,12 @@
     }
 
     NSMutableArray<NSNumber *> *pathArray = [NSMutableArray array];
-    for (float v : pathXYZ) {
-        [pathArray addObject:@(v)];
+    for (size_t i = 0; i < pathXYZ.size(); i++) {
+        [pathArray addObject:@(pathXYZ[i])];
     }
     NSMutableArray<NSNumber *> *cloudArray = [NSMutableArray array];
-    for (float v : cloudXYZ) {
-        [cloudArray addObject:@(v)];
+    for (size_t i = 0; i < cloudXYZ.size(); i++) {
+        [cloudArray addObject:@(cloudXYZ[i])];
     }
 
     result.cameraPath = pathArray;
