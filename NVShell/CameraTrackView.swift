@@ -8,6 +8,7 @@ struct CameraTrackView: View {
     @State private var frame: UIImage?
     @State private var target: CGPoint?
     @State private var loading = false
+    @State private var show3D = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -28,6 +29,14 @@ struct CameraTrackView: View {
                 .disabled(model.sourceURL == nil || target == nil || tracker.isRunning)
 
                 Spacer()
+
+                Button {
+                    show3D = true
+                } label: {
+                    Label("3D 解算", systemImage: "cube.transparent")
+                        .font(.system(size: 12, weight: .semibold))
+                }
+                .disabled(model.sourceURL == nil)
 
                 Button {
                     guard let url = model.sourceURL else { return }
@@ -130,6 +139,9 @@ struct CameraTrackView: View {
         .onChange(of: tracker.stabilizedURL) { _, url in
             guard let url else { return }
             model.setVideo(url)
+        }
+        .sheet(isPresented: $show3D) {
+            Reconstruct3DView(model: model)
         }
     }
 
