@@ -28,6 +28,7 @@ extension NodeItem {
 
 final class EditorModel: ObservableObject {
     @Published var player: AVPlayer?
+    @Published var sourceURL: URL?
     @Published var clipName = "未导入素材"
     @Published var duration: Double = 0
     @Published var playhead: Double = 0
@@ -50,6 +51,11 @@ final class EditorModel: ObservableObject {
     var playheadFraction: Double {
         guard duration > 0 else { return 0 }
         return min(max(playhead / duration, 0), 1)
+    }
+
+    func setSource(_ url: URL) {
+        sourceURL = url
+        setVideo(url)
     }
 
     func setVideo(_ url: URL) {
