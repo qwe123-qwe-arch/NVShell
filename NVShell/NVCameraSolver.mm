@@ -24,7 +24,9 @@
     result.message = @"未开始";
 
     const char *filePath = [[path copy] UTF8String];
-    cv::VideoCapture cap(cv::String(filePath));
+    cv::String cvPath(filePath);
+    cv::VideoCapture cap;
+    cap.open(cvPath);
     if (!cap.isOpened()) {
         result.message = @"无法打开视频";
         return result;
