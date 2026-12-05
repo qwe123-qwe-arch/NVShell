@@ -106,8 +106,15 @@ struct Reconstruct3DView: View {
         status = "解算中…"
         let frames = maxFrames
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = NVCameraSolver.reconstructVideo(url.path, maxFrames: frames) { value in
+            let raw = NVCameraSolver.reconstructVideo(url.path, maxFrames: frames) { value in
                 DispatchQueue.main.async { progress = value }
+            }
+            guard let result = raw else {
+                DispatchQueue.main.async {
+                    running = false
+                    status = "解算器返回空"
+                }
+                return
             }
             var newPath: [SIMD3<Float>] = []
             let pv = result.cameraPath
