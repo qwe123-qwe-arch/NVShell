@@ -12,6 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
+      - name: Fetch OpenCV
+        run: |
+          curl -L -sS -o opencv.zip https://github.com/opencv/opencv/releases/download/4.10.0/opencv-4.10.0-ios-framework.zip
+          mkdir -p vendor
+          unzip -q opencv.zip -d vendor
+          ls vendor
       - run: xcodegen generate
       - run: |
           xcodebuild build \
@@ -43,4 +49,4 @@ jobs:
           gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
           gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
             --title "NV Shell unsigned IPA (${{ github.run_number }})" \
-            --notes "NodeVideo 界面移植壳。节点画布/参数/特效/时间线，预览与定位可用。"
+            --notes "NodeVideo 界面移植壳。含 OpenCV ORB + 本质矩阵 3D 相机解算。"
