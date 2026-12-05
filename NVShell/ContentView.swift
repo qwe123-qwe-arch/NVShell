@@ -84,7 +84,7 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(height: 220)
+        .frame(height: 200)
         .clipped()
     }
 
@@ -94,6 +94,7 @@ struct ContentView: View {
             Text("参数").tag(1)
             Text("特效").tag(2)
             Text("曲线").tag(3)
+            Text("木偶").tag(4)
         }
         .pickerStyle(.segmented)
         .padding(.horizontal, 14)
@@ -109,8 +110,10 @@ struct ContentView: View {
             ParamPanel(model: model)
         case 2:
             EffectsPanel(model: model)
-        default:
+        case 3:
             CurveEditorView(model: model)
+        default:
+            PuppetView(model: model)
         }
     }
 
@@ -120,7 +123,7 @@ struct ContentView: View {
             .appendingPathComponent("clip-\(UUID().uuidString).mov")
         try? data.write(to: url)
         await MainActor.run {
-            model.setVideo(url)
+            model.setSource(url)
         }
     }
 }
