@@ -1,0 +1,29 @@
+name: NVShell
+options:
+  bundleIdPrefix: com.nv
+  deploymentTarget:
+    iOS: "17.0"
+targets:
+  NVShell:
+    type: application
+    platform: iOS
+    sources: [NVShell]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.nv.shell
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: NV Shell
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_NSPhotoLibraryUsageDescription: 需要访问相册以导入视频素材
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  NVShell:
+    build:
+      targets:
+        NVShell: all
+    run:
+      config: Release
+    archive:
+      config: Release

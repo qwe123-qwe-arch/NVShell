@@ -1,0 +1,46 @@
+name: Build IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - run: |
+          xcodebuild build \
+            -project NVShell.xcodeproj \
+            -scheme NVShell \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+      - run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/NVShell.app out/Payload/
+          cd out && zip -qr ../NVShell-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NVShell-ipa
+          path: NVShell-unsigned.ipa
+          if-no-files-found: error
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
+          gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
+            --title "NV Shell unsigned IPA (${{ github.run_number }})" \
+            --notes "NodeVideo 界面移植壳。节点画布/参数/特效/时间线，预览与定位可用。"
