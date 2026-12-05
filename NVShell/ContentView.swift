@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import AVFoundation
 import UIKit
+import Combine
 
 struct ContentView: View {
     @StateObject private var model = EditorModel()
@@ -22,6 +23,11 @@ struct ContentView: View {
         .onChange(of: pickerItem) { _, item in
             guard let item else { return }
             Task { await load(item) }
+        }
+        .onReceive(Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()) { _ in
+            if model.isPlaying {
+                model.syncPlayhead()
+            }
         }
     }
 
@@ -87,6 +93,7 @@ struct ContentView: View {
             Text("节点").tag(0)
             Text("参数").tag(1)
             Text("特效").tag(2)
+            Text("曲线").tag(3)
         }
         .pickerStyle(.segmented)
         .padding(.horizontal, 14)
@@ -100,8 +107,10 @@ struct ContentView: View {
             NodeGraphView(model: model)
         case 1:
             ParamPanel(model: model)
-        default:
+        case 2:
             EffectsPanel(model: model)
+        default:
+            CurveEditorView(model: model)
         }
     }
 
