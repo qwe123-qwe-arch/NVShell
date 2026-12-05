@@ -19,7 +19,9 @@ jobs:
           unzip -q opencv.zip -d vendor
           ls vendor
       - run: xcodegen generate
-      - run: |
+      - name: Build
+        run: |
+          set -o pipefail
           xcodebuild build \
             -project NVShell.xcodeproj \
             -scheme NVShell \
@@ -32,7 +34,17 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
-            PROVISIONING_PROFILE_SPECIFIER=""
+            PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee xcode.log | grep -E "error:|BUILD" || true
+          grep -q "BUILD SUCCEEDED" xcode.log
+      - name: Publish failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -60; echo "=== tail ==="; tail -c 6000 xcode.log 2>/dev/null; } > err.txt
+          gh release delete log-${{ github.run_number }}-${{ github.run_attempt }} --yes 2>/dev/null || true
+          gh release create log-${{ github.run_number }}-${{ github.run_attempt }} err.txt \
+            --title "build log ${{ github.run_number }}" --notes "failure log"
       - run: |
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/NVShell.app out/Payload/
