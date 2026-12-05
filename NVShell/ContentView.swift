@@ -88,18 +88,27 @@ struct ContentView: View {
         .clipped()
     }
 
+    private let tabs = ["节点", "参数", "特效", "曲线", "木偶", "跟踪", "剪辑", "音频", "留言"]
+
     private var panelPicker: some View {
-        Picker("", selection: $tab) {
-            Text("节点").tag(0)
-            Text("参数").tag(1)
-            Text("特效").tag(2)
-            Text("曲线").tag(3)
-            Text("木偶").tag(4)
-            Text("跟踪").tag(5)
-            Text("留言").tag(6)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(0..<tabs.count, id: \.self) { i in
+                    Button {
+                        tab = i
+                    } label: {
+                        Text(tabs[i])
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(tab == i ? Color.purple.opacity(0.55) : Color.white.opacity(0.07))
+                            .foregroundStyle(tab == i ? Color.white : Color.white.opacity(0.6))
+                            .clipShape(Capsule())
+                    }
+                }
+            }
+            .padding(.horizontal, 14)
         }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, 14)
         .padding(.top, 10)
     }
 
@@ -118,6 +127,10 @@ struct ContentView: View {
             PuppetView(model: model)
         case 5:
             CameraTrackView(model: model)
+        case 6:
+            ClipPanel(model: model)
+        case 7:
+            AudioPanel(model: model)
         default:
             BoardView()
         }
