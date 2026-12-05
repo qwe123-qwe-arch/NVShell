@@ -84,7 +84,7 @@ struct ContentView: View {
                 }
             }
         }
-        .frame(height: 200)
+        .frame(height: 220)
         .clipped()
     }
 
@@ -96,9 +96,10 @@ struct ContentView: View {
             Text("曲线").tag(3)
             Text("木偶").tag(4)
             Text("跟踪").tag(5)
+            Text("留言").tag(6)
         }
         .pickerStyle(.segmented)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 14)
         .padding(.top, 10)
     }
 
@@ -115,8 +116,10 @@ struct ContentView: View {
             CurveEditorView(model: model)
         case 4:
             PuppetView(model: model)
-        default:
+        case 5:
             CameraTrackView(model: model)
+        default:
+            BoardView()
         }
     }
 
