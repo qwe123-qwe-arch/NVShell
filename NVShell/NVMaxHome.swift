@@ -10,7 +10,6 @@ struct NVMaxHomeShell: View {
 @State private var showLoginCard = false
 @State private var goWorld = false
 @State private var showWorld = false
-@AppStorage("nvmax.theme") private var theme = "MiuiX"
 var body: some View {
 Group {
 if inEditor {
@@ -27,21 +26,13 @@ Image(systemName: "chevron.left")
 .padding(.leading, 10)
 .padding(.top, 6)
 }
-} else if theme == "默认" {
-NVMaxClassicHome(
-onStart: { inEditor = true },
-onImport: { showImport = true },
-onAbout: { showAbout = true },
-onSwitch: { theme = "MiuiX" }
-)
 } else {
 NVMaxHomeView(
 inEditor: $inEditor,
 showAbout: $showAbout,
 showPicker: $showPicker,
 showImport: $showImport,
-showLoginCard: $showLoginCard,
-onClassic: { theme = "默认" }
+showLoginCard: $showLoginCard
 )
 }
 }
@@ -87,7 +78,6 @@ struct NVMaxHomeView: View {
 @Binding var showPicker: Bool
 @Binding var showImport: Bool
 @Binding var showLoginCard: Bool
-var onClassic: () -> Void = {}
 private let accent = Color(red: 0.24, green: 0.54, blue: 0.98)
 var body: some View {
 ZStack {
@@ -124,12 +114,6 @@ Text("NodeVideo MAX")
 .font(.system(size: 21, weight: .bold))
 .foregroundStyle(Color(white: 0.07))
 Spacer()
-Button { onClassic() } label: {
-Image(systemName: "circle.lefthalf.filled")
-.font(.system(size: 19, weight: .medium))
-.foregroundStyle(Color(white: 0.08))
-}
-.padding(.trailing, 14)
 Image(systemName: "envelope")
 .font(.system(size: 19, weight: .medium))
 .foregroundStyle(Color(white: 0.08))
@@ -175,7 +159,7 @@ Text("请再一次绽放您的才华吧!")
 }
 .frame(height: 196)
 .contentShape(RoundedRectangle(cornerRadius: 24))
-.onTapGesture { showPicker = true }
+.onTapGesture { inEditor = true }
 }
 private var nodeDecor: some View {
 ZStack {
