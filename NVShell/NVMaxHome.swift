@@ -128,21 +128,41 @@ Image(systemName: "hexagon")
 .padding(.bottom, 18)
 }
 private var startCard: some View {
-ZStack(alignment: .leading) {
+ZStack(alignment: .topLeading) {
 RoundedRectangle(cornerRadius: 24, style: .continuous)
 .fill(accent)
-HStack {
-Spacer()
-nodeDecor
-.padding(.trailing, 18)
-.opacity(0.85)
+GeometryReader { geo in
+let w = geo.size.width
+ZStack(alignment: .topLeading) {
+HStack(spacing: 8.2) {
+ForEach(0..<4, id: \.self) { _ in
+RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+.fill(Color.white.opacity(0.24))
+.frame(width: 26, height: 17.8)
+}
+}
+.offset(x: w - 147.2, y: 89.6)
+Rectangle()
+.fill(Color.white.opacity(0.42))
+.frame(width: 129.7, height: 1)
+.offset(x: w - 148, y: 107.9)
+Rectangle()
+.fill(Color.white.opacity(0.92))
+.frame(width: 1.3, height: 103.7)
+.offset(x: w - 84, y: 45.7)
+Circle()
+.fill(Color(red: 0.18, green: 0.42, blue: 0.878))
+.frame(width: 10, height: 10)
+.offset(x: w - 88.3, y: -5)
+}
 }
 VStack(alignment: .leading, spacing: 0) {
 ZStack {
-Circle().fill(Color.white.opacity(0.18))
-Image(systemName: "plus")
-.font(.system(size: 18, weight: .semibold))
-.foregroundStyle(.white)
+Circle().fill(Color.white.opacity(0.20))
+Rectangle().fill(Color.white.opacity(0.96))
+.frame(width: 20, height: 1.8)
+Rectangle().fill(Color.white.opacity(0.96))
+.frame(width: 1.8, height: 20)
 }
 .frame(width: 52, height: 52)
 Spacer(minLength: 0)
@@ -151,44 +171,16 @@ Text("开始创作")
 .foregroundStyle(.white)
 Text("请再一次绽放您的才华吧!")
 .font(.system(size: 14, weight: .regular))
-.foregroundStyle(.white.opacity(0.72))
-.padding(.top, 4)
+.foregroundStyle(.white.opacity(0.74))
+.padding(.top, 9)
 }
 .padding(.leading, 20)
-.padding(.vertical, 18)
+.padding(.top, 18)
+.padding(.bottom, 18)
 }
-.frame(height: 196)
+.frame(height: 195)
 .contentShape(RoundedRectangle(cornerRadius: 24))
 .onTapGesture { inEditor = true }
-}
-private var nodeDecor: some View {
-ZStack {
-VStack(spacing: 0) {
-Spacer()
-HStack(spacing: 8) {
-ForEach(0..<4, id: \.self) { _ in
-RoundedRectangle(cornerRadius: 3)
-.fill(Color.white.opacity(0.22))
-.frame(width: 26, height: 18)
-}
-}
-Rectangle()
-.fill(Color.white.opacity(0.35))
-.frame(height: 1)
-Spacer()
-}
-.frame(height: 92)
-Rectangle()
-.fill(Color.white.opacity(0.85))
-.frame(width: 1.5, height: 104)
-VStack(spacing: 0) {
-Circle().fill(Color.white).frame(width: 8, height: 8)
-Spacer()
-}
-.frame(height: 104)
-.offset(y: -52)
-}
-.frame(width: 130, height: 120)
 }
 private var projectsHeader: some View {
 HStack {
@@ -269,7 +261,7 @@ Item(name: "Material 3", version: "BOM 2026.06.01", desc: "Material Design 3 主
 Item(name: "AndroidX Core KTX", version: "1.19.0", desc: "Android 平台 API 的 Kotlin 扩展与兼容能力。", license: "Apache License 2.0"),
 Item(name: "AndroidX Activity Compose", version: "1.13.0", desc: "Activity 生命周期与 Compose 内容集成。", license: "Apache License 2.0"),
 Item(name: "AndroidX Lifecycle", version: "2.11.0", desc: "生命周期感知状态收集、运行时和 ViewModel 支持。", license: "Apache License 2.0"),
-Item(name: "AndroidX Navigation Event", version: "1.1.2", desc: "系统返回、预测式返回和 Compose 导航事件支持。", license: "Apache License 2.0"),
+Item(name: "AndroidX Navigation Event", version: "1.1.2", desc: "系统返回、预测性返回和 Compose 导航事件支持。", license: "Apache License 2.0"),
 Item(name: "MIUIX Compose", version: "0.9.3", desc: "MIUIX UI、图标、模糊效果和 Preference 组件。", license: "Apache License 2.0"),
 Item(name: "Cropify", version: "0.5.2", desc: "纯 Compose 图片裁剪组件。", license: "Apache License 2.0"),
 Item(name: "Coil 3", version: "3.5.0", desc: "Compose 网络图片加载、采样和缓存。", license: "Apache License 2.0"),
@@ -303,6 +295,39 @@ Image(systemName: "chevron.left")
 .padding(10)
 }
 .padding(.leading, 6)
+}
+}
+private var cpuPill: some View {
+HStack(spacing: 20) {
+HStack(alignment: .bottom, spacing: 2) {
+ForEach([7, 10, 8, 12, 9], id: \.self) { h in
+RoundedRectangle(cornerRadius: 1)
+.fill(Color(red: 0.15, green: 0.48, blue: 0.78))
+.frame(width: 3, height: CGFloat(h))
+}
+}
+.padding(.trailing, 2)
+stat("CPU", "57%")
+stat("RAM", "1.22 GiB")
+stat("VRAM", "249 MiB")
+stat("FPS", "36")
+}
+.padding(.horizontal, 18)
+.frame(height: 46)
+.background(
+Capsule().fill(Color.white)
+)
+.overlay(Capsule().stroke(Color(white: 0.1), lineWidth: 1.4))
+.frame(maxWidth: .infinity)
+}
+private func stat(_ k: String, _ v: String) -> some View {
+VStack(spacing: 1) {
+Text(k)
+.font(.system(size: 10, weight: .medium))
+.foregroundStyle(Color(white: 0.45))
+Text(v)
+.font(.system(size: 15, weight: .bold, design: .rounded))
+.foregroundStyle(Color(white: 0.1))
 }
 }
 private func card(_ it: Item) -> some View {
