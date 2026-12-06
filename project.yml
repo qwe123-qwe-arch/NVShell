@@ -7,10 +7,16 @@ targets:
   NVShell:
     type: application
     platform: iOS
-    sources: [NVShell]
+    sources:
+      - NVShell
+      - path: vendor/UnityRuntime/Data
+        type: folder
     dependencies:
       - framework: vendor/opencv2.framework
         embed: false
+      - framework: vendor/UnityFramework.framework
+        embed: true
+        codeSign: false
     info:
       path: NVShell/Info.plist
       properties:
@@ -31,7 +37,7 @@ targets:
         CLANG_CXX_LANGUAGE_STANDARD: c++17
         CLANG_CXX_LIBRARY: libc++
         GCC_ENABLE_CPP_EXCEPTIONS: YES
-        OTHER_LDFLAGS: $(inherited) -lc++
+        OTHER_LDFLAGS: $(inherited) -lc++ -Wl,-rpath,@executable_path/Frameworks
 schemes:
   NVShell:
     build:

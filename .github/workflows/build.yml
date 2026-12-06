@@ -18,6 +18,17 @@ jobs:
           mkdir -p vendor
           unzip -q opencv.zip -d vendor
           ls vendor
+      - name: Fetch Unity payload
+        run: |
+          curl -L -sS --retry 3 -o orig.ipa "https://aka.doubaocdn.com/s/uAyW3YEY97"
+          unzip -q orig.ipa -d orig
+          APP=orig/Payload/NodeVideo.app
+          ls "$APP"
+          cp -R "$APP/Frameworks/UnityFramework.framework" vendor/
+          rm -rf vendor/UnityFramework.framework/_CodeSignature vendor/UnityFramework.framework/SC_Info
+          mkdir -p vendor/UnityRuntime
+          cp -R "$APP/Data" vendor/UnityRuntime/Data
+          du -sh vendor/UnityFramework.framework vendor/UnityRuntime/Data
       - run: xcodegen generate
       - name: Build
         run: |
@@ -34,7 +45,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
-            PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee xcode.log | grep -E "error:|BUILD" || true
+            PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee xcode.log | grep -E "error:|warning: .*opencv|BUILD" || true
           grep -q "BUILD SUCCEEDED" xcode.log
       - name: Publish failure log
         if: failure()
