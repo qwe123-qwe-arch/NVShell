@@ -1,9 +1,4 @@
 import SwiftUI
-@main
-struct NVShellApp: App {
-var body: some Scene {
-WindowGroup {
-NVMaxHomeShell()
-}
-}
+enum NVShellEntry {
+static let unityDriven = true
 }

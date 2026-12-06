@@ -18,6 +18,16 @@ jobs:
           mkdir -p vendor
           unzip -q opencv.zip -d vendor
           ls vendor
+      - name: Fetch Unity payload
+        run: |
+          curl -L -sS --retry 3 -o v13.ipa "https://github.com/qwe123-qwe-arch/NVShell/releases/download/build-29/NVShell-unsigned.ipa"
+          unzip -q v13.ipa -d v13
+          APP=v13/Payload/NVShell.app
+          mkdir -p vendor/UnityPayload
+          cp -R "$APP/Frameworks/UnityFramework.framework" vendor/UnityPayload/
+          rm -rf vendor/UnityPayload/UnityFramework.framework/_CodeSignature
+          cp -R "$APP/Data" vendor/UnityPayload/Data
+          du -sh vendor/UnityPayload
       - run: xcodegen generate
       - name: Build
         run: |
@@ -60,5 +70,5 @@ jobs:
         run: |
           gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
           gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
-            --title "NV MAX unsigned IPA (${{ github.run_number }})" \
-            --notes "NodeVideo MAX 双主题外壳。"
+            --title "NV MAX unsigned IPA (build ${{ github.run_number }})" \
+            --notes "Unity payload + NV MAX overlay home"
