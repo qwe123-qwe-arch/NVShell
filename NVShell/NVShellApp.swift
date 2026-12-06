@@ -4,8 +4,7 @@ import SwiftUI
 struct NVShellApp: App {
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .preferredColorScheme(.dark)
+            NVMaxRootView()
         }
     }
 }
