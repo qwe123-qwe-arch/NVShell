@@ -287,8 +287,6 @@ ZStack {
 Color(white: 0.965).ignoresSafeArea()
 ScrollView {
 VStack(spacing: 12) {
-cpuPill
-.padding(.bottom, 4)
 ForEach(items) { it in
 card(it)
 }
@@ -305,39 +303,6 @@ Image(systemName: "chevron.left")
 .padding(10)
 }
 .padding(.leading, 6)
-}
-}
-private var cpuPill: some View {
-HStack(spacing: 20) {
-HStack(alignment: .bottom, spacing: 2) {
-ForEach([7, 10, 8, 12, 9], id: \.self) { h in
-RoundedRectangle(cornerRadius: 1)
-.fill(Color(red: 0.15, green: 0.48, blue: 0.78))
-.frame(width: 3, height: CGFloat(h))
-}
-}
-.padding(.trailing, 2)
-stat("CPU", "57%")
-stat("RAM", "1.22 GiB")
-stat("VRAM", "249 MiB")
-stat("FPS", "36")
-}
-.padding(.horizontal, 18)
-.frame(height: 46)
-.background(
-Capsule().fill(Color.white)
-)
-.overlay(Capsule().stroke(Color(white: 0.1), lineWidth: 1.4))
-.frame(maxWidth: .infinity)
-}
-private func stat(_ k: String, _ v: String) -> some View {
-VStack(spacing: 1) {
-Text(k)
-.font(.system(size: 10, weight: .medium))
-.foregroundStyle(Color(white: 0.45))
-Text(v)
-.font(.system(size: 15, weight: .bold, design: .rounded))
-.foregroundStyle(Color(white: 0.1))
 }
 }
 private func card(_ it: Item) -> some View {

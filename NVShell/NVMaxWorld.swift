@@ -370,6 +370,7 @@ RoundedRectangle(cornerRadius: 27, style: .continuous)
 .padding(.top, 42)
 .padding(.bottom, 24)
 }
+.presentationBackground(Color(white: 0.97))
 .presentationDetents([.height(330)])
 .alert("提示", isPresented: Binding(get: { hint != nil }, set: { if !$0 { hint = nil } })) {
 Button("好") { hint = nil }
@@ -697,6 +698,7 @@ Image(systemName: "chevron.right")
 }
 Spacer(minLength: 16)
 }
+.presentationBackground(Color(white: 0.97))
 .presentationDetents([.fraction(0.52)])
 }
 }
@@ -792,6 +794,7 @@ RoundedRectangle(cornerRadius: 29, style: .continuous)
 }
 .padding(.top, 16)
 }
+.presentationBackground(Color(white: 0.97))
 .presentationDetents([.fraction(0.62)])
 }
 }
@@ -816,6 +819,7 @@ importRow(icon: "folder", title: "导入工程包(.Zip压缩包)") { showZipPick
 importRow(icon: "play.circle", title: "导入模板码(视频)") { showVideoPicker = true }
 Spacer(minLength: 24)
 }
+.presentationBackground(Color(white: 0.97))
 .presentationDetents([.height(390)])
 .photosPicker(isPresented: $showVideoPicker, selection: $videoItem, matching: .videos)
 .photosPicker(isPresented: $showImagePicker, selection: $imageItem, matching: .images)
