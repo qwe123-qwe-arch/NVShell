@@ -21,7 +21,10 @@ tabBar
 sortBar
 ScrollView {
 VStack(spacing: 12) {
-projectRow
+Text("暂无工程")
+.font(.system(size: 14))
+.foregroundStyle(dim)
+.padding(.top, 40)
 }
 .padding(.horizontal, 14)
 .padding(.top, 14)
@@ -199,41 +202,6 @@ Text("管理")
 .padding(.horizontal, 16)
 .frame(height: 38)
 .background(barBlue)
-}
-private var projectRow: some View {
-HStack(spacing: 12) {
-RoundedRectangle(cornerRadius: 6, style: .continuous)
-.fill(Color(red: 0.18, green: 0.34, blue: 0.55))
-.frame(width: 46, height: 46)
-.overlay(
-Image(systemName: "film")
-.font(.system(size: 18))
-.foregroundStyle(.white.opacity(0.85))
-)
-VStack(alignment: .leading, spacing: 3) {
-Text("浮笙版")
-.font(.system(size: 16, weight: .semibold))
-.foregroundStyle(Color(red: 0.35, green: 0.62, blue: 0.95))
-Text("示例工程 · 0 个片段")
-.font(.system(size: 12))
-.foregroundStyle(dim)
-}
-Spacer(minLength: 0)
-Button { showContact = true } label: {
-Image(systemName: "ellipsis")
-.font(.system(size: 16, weight: .semibold))
-.rotationEffect(.degrees(90))
-.foregroundStyle(Color(white: 0.6))
-.frame(width: 36, height: 36)
-}
-.buttonStyle(.plain)
-}
-.padding(.horizontal, 12)
-.padding(.vertical, 10)
-.background(
-RoundedRectangle(cornerRadius: 8, style: .continuous)
-.fill(cardFill)
-)
 }
 private var contactDialog: some View {
 ZStack {
