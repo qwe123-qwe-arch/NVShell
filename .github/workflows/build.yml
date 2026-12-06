@@ -18,17 +18,6 @@ jobs:
           mkdir -p vendor
           unzip -q opencv.zip -d vendor
           ls vendor
-      - name: Fetch Unity payload
-        run: |
-          curl -L -sS --retry 3 -o orig.ipa "https://aka.doubaocdn.com/s/uAyW3YEY97"
-          unzip -q orig.ipa -d orig
-          APP=orig/Payload/NodeVideo.app
-          ls "$APP"
-          cp -R "$APP/Frameworks/UnityFramework.framework" vendor/
-          rm -rf vendor/UnityFramework.framework/_CodeSignature vendor/UnityFramework.framework/SC_Info
-          mkdir -p vendor/UnityRuntime
-          cp -R "$APP/Data" vendor/UnityRuntime/Data
-          du -sh vendor/UnityFramework.framework vendor/UnityRuntime/Data
       - run: xcodegen generate
       - name: Build
         run: |
@@ -52,7 +41,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -60; echo "=== tail ==="; tail -c 6000 xcode.log 2>/dev/null; } > err.txt
+          { echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -60; echo "=== tail ==="; tail -c 6000 xcode.log 2>/dev/null; } > err.txt || true
           gh release delete log-${{ github.run_number }}-${{ github.run_attempt }} --yes 2>/dev/null || true
           gh release create log-${{ github.run_number }}-${{ github.run_attempt }} err.txt \
             --title "build log ${{ github.run_number }}" --notes "failure log"
@@ -71,5 +60,5 @@ jobs:
         run: |
           gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
           gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
-            --title "NV Shell unsigned IPA (${{ github.run_number }})" \
-            --notes "NodeVideo 界面移植壳。含 OpenCV ORB + 本质矩阵 3D 相机解算。"
+            --title "NV MAX unsigned IPA (${{ github.run_number }})" \
+            --notes "NodeVideo MAX 双主题外壳。"
