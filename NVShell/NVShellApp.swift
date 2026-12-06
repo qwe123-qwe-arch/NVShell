@@ -1,24 +1,7 @@
 import SwiftUI
-import UIKit
 
-final class NVUnityDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
-        if NVUnityLoad() {
-            NVUnityBoot(launchOptions)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NVUnityShow() }
-        }
-        return true
-    }
-}
-
-@main
-struct NVShellApp: App {
-    @UIApplicationDelegateAdaptor(NVUnityDelegate.self) private var unityDelegate
-
-    var body: some Scene {
-        WindowGroup {
-            NVMaxHomeShell()
-        }
-    }
+// 入口已改由 main.mm 直接调用 UnityFramework.runUIApplicationMain，
+// 由 Unity 接管 UIApplicationMain，还原原版启动链路。
+enum NVShellEntry {
+    static let unityDriven = true
 }
