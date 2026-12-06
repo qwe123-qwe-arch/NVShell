@@ -20,11 +20,18 @@ targets:
     info:
       path: NVShell/Info.plist
       properties:
-        CFBundleDisplayName: NV Shell
+        CFBundleDisplayName: NV FS
         UILaunchScreen: {}
+        UIUserInterfaceStyle: Light
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UIRequiresFullScreen: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSPhotoLibraryUsageDescription: 需要访问相册以导入视频素材
         NSPhotoLibraryAddUsageDescription: 导出视频需要写入相册权限
+        NSCameraUsageDescription: 拍摄素材需要相机权限
+        NSMicrophoneUsageDescription: 录制声音需要麦克风权限
+        NSLocalNetworkUsageDescription: 局域网协作需要本地网络权限
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
     settings:
