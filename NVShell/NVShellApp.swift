@@ -4,7 +4,7 @@ import SwiftUI
 struct NVShellApp: App {
     var body: some Scene {
         WindowGroup {
-            NVMaxRootView()
+            NVMaxHomeShell()
         }
     }
 }
