@@ -10,6 +10,7 @@ struct NVMaxHomeShell: View {
 @State private var showLoginCard = false
 @State private var goWorld = false
 @State private var showWorld = false
+@AppStorage("nvmax.theme") private var theme = "MiuiX"
 var body: some View {
 Group {
 if inEditor {
@@ -26,13 +27,21 @@ Image(systemName: "chevron.left")
 .padding(.leading, 10)
 .padding(.top, 6)
 }
+} else if theme == "默认" {
+NVMaxClassicHome(
+onStart: { inEditor = true },
+onImport: { showImport = true },
+onAbout: { showAbout = true },
+onSwitch: { theme = "MiuiX" }
+)
 } else {
 NVMaxHomeView(
 inEditor: $inEditor,
 showAbout: $showAbout,
 showPicker: $showPicker,
 showImport: $showImport,
-showLoginCard: $showLoginCard
+showLoginCard: $showLoginCard,
+onClassic: { theme = "默认" }
 )
 }
 }
@@ -78,6 +87,7 @@ struct NVMaxHomeView: View {
 @Binding var showPicker: Bool
 @Binding var showImport: Bool
 @Binding var showLoginCard: Bool
+var onClassic: () -> Void = {}
 private let accent = Color(red: 0.24, green: 0.54, blue: 0.98)
 var body: some View {
 ZStack {
@@ -114,6 +124,12 @@ Text("NodeVideo MAX")
 .font(.system(size: 21, weight: .bold))
 .foregroundStyle(Color(white: 0.07))
 Spacer()
+Button { onClassic() } label: {
+Image(systemName: "circle.lefthalf.filled")
+.font(.system(size: 19, weight: .medium))
+.foregroundStyle(Color(white: 0.08))
+}
+.padding(.trailing, 14)
 Image(systemName: "envelope")
 .font(.system(size: 19, weight: .medium))
 .foregroundStyle(Color(white: 0.08))
@@ -269,7 +285,7 @@ Item(name: "Material 3", version: "BOM 2026.06.01", desc: "Material Design 3 主
 Item(name: "AndroidX Core KTX", version: "1.19.0", desc: "Android 平台 API 的 Kotlin 扩展与兼容能力。", license: "Apache License 2.0"),
 Item(name: "AndroidX Activity Compose", version: "1.13.0", desc: "Activity 生命周期与 Compose 内容集成。", license: "Apache License 2.0"),
 Item(name: "AndroidX Lifecycle", version: "2.11.0", desc: "生命周期感知状态收集、运行时和 ViewModel 支持。", license: "Apache License 2.0"),
-Item(name: "AndroidX Navigation Event", version: "1.1.2", desc: "系统返回、预测性返回和 Compose 导航事件支持。", license: "Apache License 2.0"),
+Item(name: "AndroidX Navigation Event", version: "1.1.2", desc: "系统返回、预测式返回和 Compose 导航事件支持。", license: "Apache License 2.0"),
 Item(name: "MIUIX Compose", version: "0.9.3", desc: "MIUIX UI、图标、模糊效果和 Preference 组件。", license: "Apache License 2.0"),
 Item(name: "Cropify", version: "0.5.2", desc: "纯 Compose 图片裁剪组件。", license: "Apache License 2.0"),
 Item(name: "Coil 3", version: "3.5.0", desc: "Compose 网络图片加载、采样和缓存。", license: "Apache License 2.0"),
