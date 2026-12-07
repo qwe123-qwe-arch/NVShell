@@ -12,6 +12,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
+      - name: App icon
+        run: |
+          mkdir -p NVShell/Assets.xcassets/AppIcon.appiconset
+          curl -L -sS -o icon.png "https://aka.doubaocdn.com/s/cxttxIZbqb"
+          sips -z 1024 1024 icon.png --out NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png >/dev/null
+          printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/AppIcon.appiconset/Contents.json
+          printf '%s' '{"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/Contents.json
+          ls -l NVShell/Assets.xcassets/AppIcon.appiconset
       - name: Fetch OpenCV
         run: |
           curl -L -sS -o opencv.zip https://github.com/opencv/opencv/releases/download/4.10.0/opencv-4.10.0-ios-framework.zip
@@ -71,4 +79,4 @@ jobs:
           gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
           gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
             --title "NV MAX unsigned IPA (build ${{ github.run_number }})" \
-            --notes "Unity payload + NV MAX overlay home"
+            --notes "Unity payload + NV MAX overlay home + app icon"

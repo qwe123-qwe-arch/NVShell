@@ -18,6 +18,7 @@ startCard
 projectsHeader
 emptyState
 Spacer(minLength: 0)
+NVOverlayVersion()
 }
 .padding(.horizontal, 20)
 }
@@ -135,6 +136,17 @@ Text("点击上方卡片，开始你的第一次创作")
 .foregroundStyle(Color(white: 0.55))
 }
 .frame(maxWidth: .infinity)
+}
+}
+struct NVOverlayVersion: View {
+var body: some View {
+HStack(spacing: 4) {
+Text("NV MAX").font(.system(size: 10, weight: .semibold))
+Text("v20 · Unity 内核").font(.system(size: 10))
+}
+.foregroundStyle(Color(white: 0.72))
+.frame(maxWidth: .infinity)
+.padding(.bottom, 10)
 }
 }
 struct NVOverlayArrow: Shape {
