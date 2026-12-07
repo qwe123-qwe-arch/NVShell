@@ -8,6 +8,7 @@ void NVOverlayShowHome(void);
 void NVOverlayHideHome(void);
 void NVOverlayEnterEditor(void);
 void NVOverlayEnterImport(void);
+void NVDismissDialog(void);
 #ifdef __cplusplus
 }
 #endif
