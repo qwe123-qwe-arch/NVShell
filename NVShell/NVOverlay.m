@@ -1,13 +1,14 @@
 #import "NVOverlay.h"
 #import <stdarg.h>
+#import <objc/message.h>
+#import <QuartzCore/QuartzCore.h>
 
-// v22 架构：
-//  1. 浅色首页直接挂在 Unity 所在窗口里（同一 window），SwiftUI 只负责"画"，不接收触摸。
-//  2. 首页上盖一个透明的 NVRouteView 负责分发：点卡片 -> 把用户这一下真实触摸"搬"到 Unity 的
-//     按钮坐标上重放（优先用真实 UITouch，KVC 改 _locationInWindow），这样 Unity 拿到的是合法触摸对象。
-//  3. 时序：先点公告「取消」(0.3256,0.5991)，0.55s 后点「开始创作」(0.2496,0.1732) / 「导入」(0.7496,0.1692)。
-//  4. 卡片长按 0.7s = 手动模式：直接撤掉首页露出 Unity 真实界面，用户自己点。
-//  5. 右上角 ⌂ 回首页。
+// v23：Unity 必须活。核心变化：
+//  1. 启动即调用 UnityAppController 的 showUnityWindow / pause:NO，把 Unity 自己的窗口拉起来
+//     （嵌入启动时它常处于隐藏/暂停状态 → 黑屏）。
+//  2. 启动后 12 秒纯 Unity，不盖任何东西，屏幕底部显示运行时诊断
+//     （窗口数、UnityView frame、layer、drawableSize、appState）。
+//  3. 12 秒后浅色首页才盖上来，点击走 NVRouteView 真实触摸重放。
 
 static UIView *gHomeView = nil;
 static UIView *gRouterView = nil;
@@ -15,8 +16,12 @@ static UIButton *gBall = nil;
 static UIWindow *gHostWindow = nil;
 static UIView *gUnityView = nil;
 static UILabel *gHUD = nil;
+static UILabel *gDIAG = nil;
+static NSTimer *gDiagTimer = nil;
 static int gAttachTries = 0;
 static BOOL gBusy = NO;
+
+static UIView *NVScanForUnity(UIView *root);
 
 #pragma mark - 日志
 
@@ -65,25 +70,103 @@ static void NVHUD(NSString *text) {
     });
 }
 
-static UILabel *gBanner = nil;
-static void NVBanner(NSString *text) {
+#pragma mark - Unity 唤醒
+
+static id NVUnityFramework(void) {
+    Class c = NSClassFromString(@"UnityFramework");
+    if (!c) { return nil; }
+    if (![c respondsToSelector:@selector(getInstance)]) { return nil; }
+    return ((id (*)(id, SEL))objc_msgSend)(c, @selector(getInstance));
+}
+
+static id NVUnityAppController(void) {
+    id ufw = NVUnityFramework();
+    if (!ufw || ![ufw respondsToSelector:@selector(appController)]) { return nil; }
+    return ((id (*)(id, SEL))objc_msgSend)(ufw, @selector(appController));
+}
+
+static void NVWakeUnity(void) {
+    id ufw = NVUnityFramework();
+    if (!ufw) { NVLog(@"UnityFramework 类不存在"); return; }
+    if ([ufw respondsToSelector:@selector(showUnityWindow)]) {
+        ((void (*)(id, SEL))objc_msgSend)(ufw, @selector(showUnityWindow));
+        NVLog(@"UnityFramework showUnityWindow");
+    }
+    id ac = NVUnityAppController();
+    if (!ac) { NVLog(@"appController 为空"); return; }
+    NVLog(@"appController=%@", NSStringFromClass([ac class]));
+    if ([ac respondsToSelector:@selector(showUnityWindow)]) {
+        ((void (*)(id, SEL))objc_msgSend)(ac, @selector(showUnityWindow));
+        NVLog(@"appController showUnityWindow");
+    }
+    if ([ac respondsToSelector:@selector(pause:)]) {
+        ((void (*)(id, SEL, int))objc_msgSend)(ac, @selector(pause:), 0);
+        NVLog(@"appController pause:NO");
+    }
+    if ([ac respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(ac, @selector(applicationDidBecomeActive:), UIApplication.sharedApplication);
+        NVLog(@"appController applicationDidBecomeActive");
+    }
+}
+
+#pragma mark - 诊断
+
+static NSString *NVDescribeLayer(UIView *v) {
+    CALayer *l = v.layer;
+    NSString *s = NSStringFromClass([l class]);
+    if ([l isKindOfClass:[CAMetalLayer class]]) {
+        CAMetalLayer *m = (CAMetalLayer *)l;
+        s = [s stringByAppendingFormat:@" draw=%.0fx%.0f", m.drawableSize.width, m.drawableSize.height];
+    }
+    return s;
+}
+
+static void NVUpdateDiag(void) {
+    if (!gDIAG) { return; }
+    NSMutableString *t = [NSMutableString string];
+    UIApplication *app = UIApplication.sharedApplication;
+    [t appendFormat:@"state=%ld windows=%lu\n", (long)app.applicationState, (unsigned long)app.windows.count];
+    for (UIWindow *w in app.windows) {
+        [t appendFormat:@"· %@ lv=%.0f hid=%d %@\n", NSStringFromClass([w class]), w.windowLevel, w.hidden, NSStringFromClass([w.rootViewController class])];
+    }
+    UIView *uv = gUnityView;
+    if (uv) {
+        [t appendFormat:@"UnityView %@ %@ hid=%d a=%.2f\n", NSStringFromClass([uv class]), NSStringFromCGRect(uv.frame), uv.hidden, uv.alpha];
+        [t appendFormat:@"layer %@\n", NVDescribeLayer(uv)];
+    } else {
+        [t appendString:@"UnityView 未找到\n"];
+    }
+    gDIAG.text = t;
+}
+
+static void NVStartDiag(void) {
     if (!gHostWindow) { return; }
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (!gBanner) {
-            CGRect b = gHostWindow.bounds;
-            gBanner = [[UILabel alloc] initWithFrame:CGRectMake(0, gHostWindow.safeAreaInsets.top + 8, b.size.width, 24)];
-            gBanner.font = [UIFont systemFontOfSize:11];
-            gBanner.textColor = UIColor.whiteColor;
-            gBanner.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6];
-            gBanner.textAlignment = NSTextAlignmentCenter;
-            gBanner.userInteractionEnabled = NO;
-            gBanner.tag = 90212;
-            gBanner.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    if (!gDIAG) {
+        CGRect b = gHostWindow.bounds;
+        gDIAG = [[UILabel alloc] initWithFrame:CGRectMake(8, 44, b.size.width - 16, 96)];
+        gDIAG.font = [UIFont fontWithName:@"Menlo" size:8] ?: [UIFont systemFontOfSize:8];
+        gDIAG.textColor = UIColor.greenColor;
+        gDIAG.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
+        gDIAG.numberOfLines = 0;
+        gDIAG.userInteractionEnabled = NO;
+        gDIAG.tag = 90213;
+        [gHostWindow addSubview:gDIAG];
+    }
+    NVUpdateDiag();
+    [gDiagTimer invalidate];
+    gDiagTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *tm) {
+        if (!gUnityView && gHostWindow) {
+            gUnityView = NVScanForUnity(gHostWindow);
         }
-        gBanner.text = text;
-        [gHostWindow addSubview:gBanner];
-        [gHostWindow bringSubviewToFront:gBanner];
-    });
+        NVUpdateDiag();
+    }];
+}
+
+static void NVStopDiag(void) {
+    [gDiagTimer invalidate];
+    gDiagTimer = nil;
+    [gDIAG removeFromSuperview];
+    gDIAG = nil;
 }
 
 #pragma mark - 找 Unity
@@ -96,7 +179,7 @@ static UIView *NVScanForUnity(UIView *root) {
     if (!root) { return nil; }
     if (NVClassHas(root, @"UnityView")) { return root; }
     for (UIView *sv in root.subviews) {
-        if (sv == gHomeView || sv == gBall || sv == gRouterView || sv.tag == 90212) { continue; }
+        if (sv == gHomeView || sv == gBall || sv == gRouterView || sv.tag == 90213) { continue; }
         UIView *f = NVScanForUnity(sv);
         if (f) { return f; }
     }
@@ -196,7 +279,7 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    return YES;  // 首页整页吃掉触摸，避免误点到下面看不见的 Unity 列表
+    return YES;
 }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
@@ -205,12 +288,15 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     _downPoint = [_touch locationInView:self];
     _longFired = NO;
     [_longTimer invalidate];
+    __weak NVRouteView *weakSelf = self;
     _longTimer = [NSTimer scheduledTimerWithTimeInterval:0.7 repeats:NO block:^(NSTimer *t) {
-        if (self->_longFired) { return; }
-        if (CGRectContainsPoint(self.cardRect, self->_downPoint) ||
-            CGRectContainsPoint(self.importRect, self->_downPoint)) {
-            self->_longFired = YES;
-            [self manualMode];
+        NVRouteView *ss = weakSelf;
+        if (!ss) { return; }
+        if (ss->_longFired) { return; }
+        if (CGRectContainsPoint(ss.cardRect, ss->_downPoint) ||
+            CGRectContainsPoint(ss.importRect, ss->_downPoint)) {
+            ss->_longFired = YES;
+            [ss manualMode];
         }
     }];
 }
@@ -256,6 +342,24 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
 @end
 static NVBallHost *gBallHost = nil;
 
+static void NVEnsureBall(void) {
+    if (gBall || !gHostWindow) { return; }
+    CGFloat safeTop = gHostWindow.safeAreaInsets.top > 0 ? gHostWindow.safeAreaInsets.top : 47;
+    CGFloat W = gHostWindow.bounds.size.width;
+    gBallHost = [NVBallHost new];
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = CGRectMake(W - 40, safeTop + 6, 30, 30);
+    b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28];
+    b.layer.cornerRadius = 15;
+    [b setTitle:@"\u2302" forState:UIControlStateNormal];
+    [b setTitleColor:[UIColor colorWithWhite:1 alpha:0.85] forState:UIControlStateNormal];
+    b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+    [b addTarget:gBallHost action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
+    b.hidden = NO;
+    [gHostWindow addSubview:b];
+    gBall = b;
+}
+
 static void NVAttach(void) {
     if (gHomeView) { return; }
     UIWindow *w = NVHostWindow();
@@ -280,7 +384,7 @@ static void NVAttach(void) {
     vc.view.frame = w.bounds;
     vc.view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     vc.view.backgroundColor = UIColor.whiteColor;
-    vc.view.userInteractionEnabled = NO;   // 只画，不接触摸
+    vc.view.userInteractionEnabled = NO;
     [w addSubview:vc.view];
     gHomeView = vc.view;
 
@@ -297,22 +401,10 @@ static void NVAttach(void) {
     gRouterView = r;
     NVLog(@"route card %@ import %@", NSStringFromCGRect(r.cardRect), NSStringFromCGRect(r.importRect));
 
-    if (!gBall) {
-        gBallHost = [NVBallHost new];
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.frame = CGRectMake(W - 40, safeTop + 6, 30, 30);
-        b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28];
-        b.layer.cornerRadius = 15;
-        [b setTitle:@"\u2302" forState:UIControlStateNormal];
-        [b setTitleColor:[UIColor colorWithWhite:1 alpha:0.85] forState:UIControlStateNormal];
-        b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-        [b addTarget:gBallHost action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
-        b.hidden = YES;
-        [w addSubview:b];
-        gBall = b;
-    }
+    NVEnsureBall();
+    if (gBall) { gBall.hidden = YES; }
     NVLog(@"首页挂载完成 %.0fx%.0f unity=%@", W, w.bounds.size.height, NSStringFromClass(uv.class));
-    NVHUD(@"NV MAX v22 · 点卡片进入");
+    NVHUD(@"NV MAX v23 · 点卡片进入");
 }
 
 #pragma mark - 对外接口
@@ -320,13 +412,19 @@ static void NVAttach(void) {
 void NVOverlayInstall(void) {
     if (gHomeView) { gHomeView.hidden = NO; return; }
     gHostWindow = NVHostWindow();
-    NVBanner(@"v22：先露 Unity 原界面 4.5 秒（若是黑屏请告诉我）");
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.5 * NSEC_PER_SEC)),
+    NVWakeUnity();
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
-        [gBanner removeFromSuperview];
-        gBanner = nil;
+        gHostWindow = NVHostWindow();
+        gUnityView = gHostWindow ? NVScanForUnity(gHostWindow) : nil;
+        NVWakeUnity();
+        NVStartDiag();
+    });
+    // 前 12 秒纯 Unity（带诊断条），之后才盖首页
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        NVStopDiag();
         NVAttach();
-        // 首页盖上去之后，顺手把 Unity 的浮笙公告点掉
         for (double t = 0.8; t <= 3.5; t += 0.9) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{
@@ -352,7 +450,6 @@ void NVOverlayHideHome(void) {
     if (gBall) { gBall.hidden = NO; [gHostWindow bringSubviewToFront:gBall]; }
 }
 
-// 保留接口：不再启动自动注入，避免误点
 void NVDismissDialog(void) {}
 
 void NVOverlayEnterEditor(void) { NVPlayEnter(NO, nil, nil); }
