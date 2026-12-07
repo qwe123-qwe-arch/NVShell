@@ -65,6 +65,27 @@ static void NVHUD(NSString *text) {
     });
 }
 
+static UILabel *gBanner = nil;
+static void NVBanner(NSString *text) {
+    if (!gHostWindow) { return; }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!gBanner) {
+            CGRect b = gHostWindow.bounds;
+            gBanner = [[UILabel alloc] initWithFrame:CGRectMake(0, gHostWindow.safeAreaInsets.top + 8, b.size.width, 24)];
+            gBanner.font = [UIFont systemFontOfSize:11];
+            gBanner.textColor = UIColor.whiteColor;
+            gBanner.backgroundColor = [UIColor colorWithWhite:0 alpha:0.6];
+            gBanner.textAlignment = NSTextAlignmentCenter;
+            gBanner.userInteractionEnabled = NO;
+            gBanner.tag = 90212;
+            gBanner.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+        }
+        gBanner.text = text;
+        [gHostWindow addSubview:gBanner];
+        [gHostWindow bringSubviewToFront:gBanner];
+    });
+}
+
 #pragma mark - 找 Unity
 
 static BOOL NVClassHas(UIView *v, NSString *needle) {
@@ -75,7 +96,7 @@ static UIView *NVScanForUnity(UIView *root) {
     if (!root) { return nil; }
     if (NVClassHas(root, @"UnityView")) { return root; }
     for (UIView *sv in root.subviews) {
-        if (sv == gHomeView || sv == gBall) { continue; }
+        if (sv == gHomeView || sv == gBall || sv == gRouterView || sv.tag == 90212) { continue; }
         UIView *f = NVScanForUnity(sv);
         if (f) { return f; }
     }
@@ -163,6 +184,7 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
 @interface NVRouteView : UIView
 @property (nonatomic, assign) CGRect cardRect;
 @property (nonatomic, assign) CGRect importRect;
+- (void)manualMode;
 @end
 
 @implementation NVRouteView {
@@ -270,7 +292,7 @@ static void NVAttach(void) {
     r.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     r.backgroundColor = UIColor.clearColor;
     r.cardRect = CGRectMake(20, cardTop, W - 40, 195);
-    r.importRect = CGRectMake(W * 0.52, cardTop + 195 + 16, W * 0.48 - 16, 52);
+    r.importRect = CGRectMake(W * 0.50, cardTop + 195 + 14, W * 0.50 - 16, 46);
     [w addSubview:r];
     gRouterView = r;
     NVLog(@"route card %@ import %@", NSStringFromCGRect(r.cardRect), NSStringFromCGRect(r.importRect));
@@ -296,12 +318,22 @@ static void NVAttach(void) {
 #pragma mark - 对外接口
 
 void NVOverlayInstall(void) {
-    if (gHomeView) {
-        gHomeView.hidden = NO;
-        gRouterView.hidden = NO;
-        return;
-    }
-    NVAttach();
+    if (gHomeView) { gHomeView.hidden = NO; return; }
+    gHostWindow = NVHostWindow();
+    NVBanner(@"v22：先露 Unity 原界面 4.5 秒（若是黑屏请告诉我）");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.5 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        [gBanner removeFromSuperview];
+        gBanner = nil;
+        NVAttach();
+        // 首页盖上去之后，顺手把 Unity 的浮笙公告点掉
+        for (double t = 0.8; t <= 3.5; t += 0.9) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{
+                NVReplay(gUnityView, gHostWindow, NVFrac(CGPointMake(0.3256, 0.5991)), nil, nil);
+            });
+        }
+    });
 }
 
 void NVOverlayShowHome(void) {
