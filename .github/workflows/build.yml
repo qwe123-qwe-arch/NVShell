@@ -15,11 +15,22 @@ jobs:
       - name: App icon
         run: |
           mkdir -p NVShell/Assets.xcassets/AppIcon.appiconset
-          curl -L -sS -o icon.png "https://aka.doubaocdn.com/s/cxttxIZbqb"
-          sips -z 1024 1024 icon.png --out NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png >/dev/null
           printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/AppIcon.appiconset/Contents.json
           printf '%s' '{"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/Contents.json
-          ls -l NVShell/Assets.xcassets/AppIcon.appiconset
+          if [ -f icon.b64a ]; then cat icon.b64a icon.b64b 2>/dev/null > icon.b64; fi
+          if [ -f icon.b64 ]; then
+            python3 -c "import base64;d=open('icon.b64','rb').read().replace(b'\\n',b'');open('icon.jpg','wb').write(base64.b64decode(d))"
+          else
+            curl -L -sS --retry 3 --retry-delay 2 -A "Mozilla/5.0" -o icon.jpg "https://aka.doubaocdn.com/s/cxttxIZbqb" || true
+          fi
+          echo "--- downloaded ---"; ls -l icon.jpg 2>&1; file icon.jpg 2>&1
+          if file icon.jpg | grep -qiE "image|bitmap"; then
+            sips -s format png -z 1024 1024 icon.jpg --out NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          else
+            echo "图标源不可用，生成占位图"
+            python3 tools/mkicon.py NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          fi
+          ls -l NVShell/Assets.xcassets/AppIcon.appiconset || true
       - name: Fetch OpenCV
         run: |
           curl -L -sS -o opencv.zip https://github.com/opencv/opencv/releases/download/4.10.0/opencv-4.10.0-ios-framework.zip
@@ -59,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          { echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -60; echo "=== tail ==="; tail -c 6000 xcode.log 2>/dev/null; } > err.txt || true
+          { echo "=== step: icon ==="; ls -l NVShell/Assets.xcassets/AppIcon.appiconset 2>&1; [ -f icon.jpg ] && file icon.jpg; echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -80; echo "=== tail ==="; tail -c 8000 xcode.log 2>/dev/null; echo "=== xcodegen ==="; xcodegen --version 2>&1; } > err.txt || true
           gh release delete log-${{ github.run_number }}-${{ github.run_attempt }} --yes 2>/dev/null || true
           gh release create log-${{ github.run_number }}-${{ github.run_attempt }} err.txt \
             --title "build log ${{ github.run_number }}" --notes "failure log"
@@ -78,5 +89,5 @@ jobs:
         run: |
           gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
           gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
-            --title "NV MAX unsigned IPA (build ${{ github.run_number }})" \
-            --notes "Unity payload + NV MAX overlay home + app icon"
+            --title "NV Shell unsigned IPA (${{ github.run_number }})" \
+            --notes "NodeVideo 界面移植壳。含 OpenCV ORB + 本质矩阵 3D 相机解算。"
