@@ -60,7 +60,7 @@ UIWindow *w = nil;
 if (@available(iOS 13.0, *)) {
 for (UIScene *sc in UIApplication.sharedApplication.connectedScenes) {
 if ([sc isKindOfClass:[UIWindowScene class]]) {
-w = [[NVOverlayWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+w = [[NVOverlayWindow alloc] initWithWindowScene:(UIWindowScene *)sc];
 break;
 }
 }
