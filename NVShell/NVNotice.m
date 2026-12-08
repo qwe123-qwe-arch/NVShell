@@ -37,9 +37,20 @@ static void NVAppendLog(const char *msg) {
 // Unity 2018.3 的 il2cpp MethodInfo 头字段不是“方法指针在前”：老布局 offset0 很可能是 name，
 // 直接改槽 0/1 会把 name/klass 写坏，运行时一访问就 SIGSEGV（139）。
 // 这里先用 dladdr 判定哪些槽真的指向可执行镜像，再只改这些代码指针槽。
-static int NVPatchMethodInfo(void *method, const char *methodName) {
+static int NVPatchMethodInfo(void *method, const char *methodName, const char *namePtr) {
     if (!method) return 0;
     void **slot = (void **)method;
+    // 先确认 name 指针确实落在结构体前 6 个槽之一，否则说明布局判断不可靠，直接放弃写入。
+    BOOL nameFound = NO;
+    for (int i = 0; i < 6; i++) {
+        if ((const char *)slot[i] == namePtr) { nameFound = YES; break; }
+    }
+    if (!nameFound) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "layout unknown for %s", methodName ? methodName : "?");
+        NVAppendLog(buf);
+        return 0;
+    }
     int codeSlots[4] = {-1, -1, -1, -1};
     int nCode = 0;
     for (int i = 0; i < 6 && nCode < 4; i++) {
@@ -97,7 +108,7 @@ static int NVProcessClass(void *cls, const char *const *methodNames,
         if (!m) break;
         const char *name = method_get_name(m);
         if (NVNameInList(name, methodNames)) {
-            patched += NVPatchMethodInfo(m, name);
+            patched += NVPatchMethodInfo(m, name, name);
         }
     }
     return patched;
