@@ -34,24 +34,49 @@ static void NVAppendLog(const char *msg) {
     }
 }
 
-// MethodInfo 头两个指针分别是 virtualMethodPointer / invoker_method（旧版是 methodPointer / invoker）。
-// 两槽都换成空实现，并把页面临时改成可写（__DATA_CONST 需要 VM_PROT_COPY 才能脱离共享缓存）。
-static BOOL NVPatchMethodPointer(void *method) {
-    if (!method) return NO;
+// Unity 2018.3 的 il2cpp MethodInfo 头字段不是“方法指针在前”：老布局 offset0 很可能是 name，
+// 直接改槽 0/1 会把 name/klass 写坏，运行时一访问就 SIGSEGV（139）。
+// 这里先用 dladdr 判定哪些槽真的指向可执行镜像，再只改这些代码指针槽。
+static int NVPatchMethodInfo(void *method, const char *methodName) {
+    if (!method) return 0;
     void **slot = (void **)method;
+    int codeSlots[4] = {-1, -1, -1, -1};
+    int nCode = 0;
+    for (int i = 0; i < 6 && nCode < 4; i++) {
+        void *p = slot[i];
+        if (!p) continue;
+        Dl_info info;
+        memset(&info, 0, sizeof(info));
+        if (dladdr(p, &info) == 0 || !info.dli_fname) continue;
+        const char *fname = info.dli_fname;
+        if (!strstr(fname, "UnityFramework") && !strstr(fname, "NVShell")) continue;
+        codeSlots[nCode++] = i;
+    }
+    if (nCode == 0) {
+        char buf[256];
+        snprintf(buf, sizeof(buf), "no code slot for %s", methodName ? methodName : "?");
+        NVAppendLog(buf);
+        return 0;
+    }
+
     vm_address_t page = (vm_address_t)method & ~((vm_address_t)vm_page_size - 1);
     kern_return_t kr = vm_protect(mach_task_self(), page, (vm_size_t)vm_page_size, false,
                                   VM_PROT_READ | VM_PROT_WRITE | VM_PROT_COPY);
     if (kr != KERN_SUCCESS) {
         char buf[256];
-        snprintf(buf, sizeof(buf), "vm_protect failed kr=%d method=%p", (int)kr, method);
+        snprintf(buf, sizeof(buf), "vm_protect fail %s kr=%d", methodName ? methodName : "?", (int)kr);
         NVAppendLog(buf);
-        return NO;
+        return 0;
     }
-    slot[0] = (void *)NVNoticeStub;
-    slot[1] = (void *)NVNoticeStub;
+    for (int i = 0; i < nCode; i++) {
+        slot[codeSlots[i]] = (void *)NVNoticeStub;
+    }
     __sync_synchronize();
-    return YES;
+    char buf[256];
+    snprintf(buf, sizeof(buf), "patched %s slots=%d,%d", methodName ? methodName : "?",
+             codeSlots[0], nCode > 1 ? codeSlots[1] : -1);
+    NVAppendLog(buf);
+    return 1;
 }
 
 static BOOL NVNameInList(const char *name, const char *const *list) {
@@ -62,11 +87,9 @@ static BOOL NVNameInList(const char *name, const char *const *list) {
     return NO;
 }
 
-static int NVProcessClass(void *cls, const char *const *methodNames, const char *logTag) {
+static int NVProcessClass(void *cls, const char *const *methodNames,
+                          NV_ClassGetMethods class_get_methods, NV_MethodGetName method_get_name) {
     if (!cls) return 0;
-    NV_ClassGetMethods class_get_methods = (NV_ClassGetMethods)dlsym(RTLD_DEFAULT, "il2cpp_class_get_methods");
-    NV_MethodGetName method_get_name = (NV_MethodGetName)dlsym(RTLD_DEFAULT, "il2cpp_method_get_name");
-    if (!class_get_methods || !method_get_name) return 0;
     int patched = 0;
     void *iter = NULL;
     while (1) {
@@ -74,21 +97,17 @@ static int NVProcessClass(void *cls, const char *const *methodNames, const char 
         if (!m) break;
         const char *name = method_get_name(m);
         if (NVNameInList(name, methodNames)) {
-            BOOL ok = NVPatchMethodPointer(m);
-            char buf[256];
-            snprintf(buf, sizeof(buf), "%s patch %s %s", logTag, name, ok ? "OK" : "FAIL");
-            NVAppendLog(buf);
-            NSLog(@"[NVNotice] %s", buf);
-            patched += ok ? 1 : 0;
+            patched += NVPatchMethodInfo(m, name);
         }
     }
     return patched;
 }
 
+// 必须在主线程、Unity 已跑起来后调用；用 il2cpp 导出 API 找到公告类并只替换代码指针槽。
 void NVNeuterNotice(void) {
     static const char *kClasses[] = {"UINotice", "NoticeView", "Notice", NULL};
     static const char *kMethods[] = {"UpdateNotice", "updateNotice", "ShowNotice",
-                                     "Show", "Open", "SetNotice", "SetData", NULL};
+                                     "SetNotice", "Show", "Open", NULL};
 
     NV_DomainGet domain_get = (NV_DomainGet)dlsym(RTLD_DEFAULT, "il2cpp_domain_get");
     NV_ThreadAttach thread_attach = (NV_ThreadAttach)dlsym(RTLD_DEFAULT, "il2cpp_thread_attach");
@@ -97,19 +116,19 @@ void NVNeuterNotice(void) {
     NV_ImageGetClassCount image_get_class_count = (NV_ImageGetClassCount)dlsym(RTLD_DEFAULT, "il2cpp_image_get_class_count");
     NV_ImageGetClass image_get_class = (NV_ImageGetClass)dlsym(RTLD_DEFAULT, "il2cpp_image_get_class");
     NV_ClassGetName class_get_name = (NV_ClassGetName)dlsym(RTLD_DEFAULT, "il2cpp_class_get_name");
+    NV_ClassGetMethods class_get_methods = (NV_ClassGetMethods)dlsym(RTLD_DEFAULT, "il2cpp_class_get_methods");
+    NV_MethodGetName method_get_name = (NV_MethodGetName)dlsym(RTLD_DEFAULT, "il2cpp_method_get_name");
 
     if (!domain_get || !thread_attach || !domain_assembly_open || !assembly_get_image ||
-        !image_get_class_count || !image_get_class || !class_get_name) {
-        const char *miss = "NVNeuterNotice: dlsym miss";
-        NVAppendLog(miss);
-        NSLog(@"[NVNotice] %s", miss);
+        !image_get_class_count || !image_get_class || !class_get_name ||
+        !class_get_methods || !method_get_name) {
+        NVAppendLog("NVNeuterNotice: dlsym miss");
         return;
     }
 
     void *domain = domain_get();
     if (!domain) {
-        NVAppendLog("NVNeuterNotice: domain nil (il2cpp not initialized yet)");
-        NSLog(@"[NVNotice] domain nil");
+        NVAppendLog("NVNeuterNotice: domain nil");
         return;
     }
     thread_attach(domain);
@@ -117,22 +136,19 @@ void NVNeuterNotice(void) {
     void *assembly = domain_assembly_open(domain, "Assembly-CSharp");
     if (!assembly) {
         NVAppendLog("NVNeuterNotice: Assembly-CSharp not found");
-        NSLog(@"[NVNotice] Assembly-CSharp not found");
         return;
     }
     void *image = assembly_get_image(assembly);
     if (!image) {
         NVAppendLog("NVNeuterNotice: image nil");
-        NSLog(@"[NVNotice] image nil");
         return;
     }
 
-    int total = 0;
     int count = image_get_class_count(image);
+    int total = 0;
     char hdr[128];
-    snprintf(hdr, sizeof(hdr), "NVNeuterNotice: image classes=%d", count);
+    snprintf(hdr, sizeof(hdr), "classes=%d", count);
     NVAppendLog(hdr);
-    NSLog(@"[NVNotice] %s", hdr);
 
     for (int i = 0; i < count; i++) {
         void *cls = image_get_class(image, i);
@@ -140,12 +156,11 @@ void NVNeuterNotice(void) {
         if (!name) continue;
         for (int k = 0; kClasses[k]; k++) {
             if (strcmp(name, kClasses[k]) == 0) {
-                total += NVProcessClass(cls, kMethods, name);
+                total += NVProcessClass(cls, kMethods, class_get_methods, method_get_name);
                 break;
             }
         }
     }
-    snprintf(hdr, sizeof(hdr), "NVNeuterNotice: patched=%d", total);
+    snprintf(hdr, sizeof(hdr), "done patched=%d", total);
     NVAppendLog(hdr);
-    NSLog(@"[NVNotice] %s", hdr);
 }
