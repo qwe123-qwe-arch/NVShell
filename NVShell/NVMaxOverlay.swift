@@ -158,7 +158,7 @@ struct NVOverlayVersion: View {
     var body: some View {
         HStack(spacing: 4) {
             Text("NV MAX").font(.system(size: 10, weight: .semibold))
-            Text("v22 · Unity 内核").font(.system(size: 10))
+            Text("v24 · 内核").font(.system(size: 10))
         }
         .foregroundStyle(Color(white: 0.72))
         .frame(maxWidth: .infinity)
