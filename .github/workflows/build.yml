@@ -14,23 +14,36 @@ jobs:
       - run: brew install xcodegen
       - name: App icon
         run: |
-          mkdir -p NVShell/Assets.xcassets/AppIcon.appiconset
-          printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/AppIcon.appiconset/Contents.json
+          ICON=NVShell/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$ICON"
+          printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ICON/Contents.json"
           printf '%s' '{"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/Contents.json
           if [ -f icon.b64a ]; then cat icon.b64a icon.b64b 2>/dev/null > icon.b64; fi
           if [ -f icon.b64 ]; then
-            python3 -c "import base64;d=open('icon.b64','rb').read().replace(b'\\n',b'');open('icon.jpg','wb').write(base64.b64decode(d))"
+            python3 -c "import base64;d=open('icon.b64','rb').read().replace(b'\\n',b'');open('icon.jpg','wb').write(base64.b64decode(d))" || true
           else
             curl -L -sS --retry 3 --retry-delay 2 -A "Mozilla/5.0" -o icon.jpg "https://aka.doubaocdn.com/s/cxttxIZbqb" || true
           fi
           echo "--- downloaded ---"; ls -l icon.jpg 2>&1; file icon.jpg 2>&1
-          if file icon.jpg | grep -qiE "image|bitmap"; then
-            sips -s format png -z 1024 1024 icon.jpg --out NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png
-          else
-            echo "图标源不可用，生成占位图"
-            python3 tools/mkicon.py NVShell/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          ok=0
+          if [ -f icon.jpg ]; then
+            ftype=$(file -b icon.jpg 2>/dev/null || true)
+            case "$ftype" in
+              *Web/P*|*WebP*)
+                echo "WebP source, converting via qlmanage"
+                qlmanage -t -s 1024 -o . icon.jpg >/dev/null 2>&1 || true
+                [ -f icon.jpg.png ] && sips -s format png -z 1024 1024 icon.jpg.png --out "$ICON/icon-1024.png" >/dev/null 2>&1 && ok=1
+                ;;
+              *)
+                sips -s format png -z 1024 1024 icon.jpg --out "$ICON/icon-1024.png" >/dev/null 2>&1 && ok=1
+                ;;
+            esac
           fi
-          ls -l NVShell/Assets.xcassets/AppIcon.appiconset || true
+          if [ "$ok" != "1" ]; then
+            echo "图标源不可用，生成占位图"
+            python3 tools/mkicon.py "$ICON/icon-1024.png"
+          fi
+          ls -l "$ICON" || true
       - name: Fetch OpenCV
         run: |
           curl -L -sS -o opencv.zip https://github.com/opencv/opencv/releases/download/4.10.0/opencv-4.10.0-ios-framework.zip
