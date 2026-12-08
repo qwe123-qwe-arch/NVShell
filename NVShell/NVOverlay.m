@@ -3,12 +3,11 @@
 #import <objc/message.h>
 #import <QuartzCore/QuartzCore.h>
 
-// v23：Unity 必须活。核心变化：
+// v24：真机已验证 Unity 正常渲染（CAMetalLayer 1170x2532）。核心变化：
 //  1. 启动即调用 UnityAppController 的 showUnityWindow / pause:NO，把 Unity 自己的窗口拉起来
 //     （嵌入启动时它常处于隐藏/暂停状态 → 黑屏）。
-//  2. 启动后 12 秒纯 Unity，不盖任何东西，屏幕底部显示运行时诊断
-//     （窗口数、UnityView frame、layer、drawableSize、appState）。
-//  3. 12 秒后浅色首页才盖上来，点击走 NVRouteView 真实触摸重放。
+//  2. 启动后 1.4 秒即盖首页，不留纯 Unity 首屏，也不再显示诊断条。
+//  3. 点卡片后真实触摸重放进 Unity，并在进入后自动点掉「浮笙版」公告。
 
 static UIView *gHomeView = nil;
 static UIView *gRouterView = nil;
@@ -239,25 +238,30 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     UIWindow *win = gHostWindow;
     CGPoint cancelPt = NVFrac(CGPointMake(0.3256, 0.5991));
     CGPoint target = importFlow ? NVFrac(CGPointMake(0.7496, 0.1692)) : NVFrac(CGPointMake(0.2496, 0.1732));
-    NVHUD(importFlow ? @"正在打开导入…" : @"正在打开编辑器…");
     NVLog(@"进入流程 import=%d unity=%@", importFlow, NSStringFromClass(unity.class));
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        NVReplay(unity, win, cancelPt, touch, event);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.55 * NSEC_PER_SEC)),
+        // 先点 Unity 自己的按钮（此时首页覆盖层还在，Unity 仍能收到底层触摸）
+        NVReplay(unity, win, target, touch, event);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
-            NVReplay(unity, win, target, touch, event);
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), ^{
-                NVReplay(unity, win, target, nil, nil);
-            });
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.70 * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), ^{
-                gBusy = NO;
-                if (gHomeView) { gHomeView.hidden = YES; }
-                if (gRouterView) { gRouterView.hidden = YES; }
-                if (gBall) { gBall.hidden = NO; [gHostWindow bringSubviewToFront:gBall]; }
-            });
+            NVReplay(unity, win, target, nil, nil);
+        });
+        // 进入编辑器后会弹 Unity/C# 的「浮笙版」公告，原生层删不掉，只能点它的「取消」
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.05 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVReplay(unity, win, cancelPt, nil, nil);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.35 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVReplay(unity, win, cancelPt, nil, nil);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.75 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            gBusy = NO;
+            if (gHomeView) { gHomeView.hidden = YES; }
+            if (gRouterView) { gRouterView.hidden = YES; }
+            if (gBall) { gBall.hidden = NO; [gHostWindow bringSubviewToFront:gBall]; }
         });
     });
 }
@@ -404,7 +408,7 @@ static void NVAttach(void) {
     NVEnsureBall();
     if (gBall) { gBall.hidden = YES; }
     NVLog(@"首页挂载完成 %.0fx%.0f unity=%@", W, w.bounds.size.height, NSStringFromClass(uv.class));
-    NVHUD(@"NV MAX v23 · 点卡片进入");
+    NVHUD(@"NV MAX v24 · 点卡片进入");
 }
 
 #pragma mark - 对外接口
@@ -413,24 +417,13 @@ void NVOverlayInstall(void) {
     if (gHomeView) { gHomeView.hidden = NO; return; }
     gHostWindow = NVHostWindow();
     NVWakeUnity();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
+    // 只等 Unity 窗口建好就盖首页，不再留纯 Unity 首屏，也不显示诊断条
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.4 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         gHostWindow = NVHostWindow();
         gUnityView = gHostWindow ? NVScanForUnity(gHostWindow) : nil;
         NVWakeUnity();
-        NVStartDiag();
-    });
-    // 前 12 秒纯 Unity（带诊断条），之后才盖首页
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        NVStopDiag();
         NVAttach();
-        for (double t = 0.8; t <= 3.5; t += 0.9) {
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)),
-                           dispatch_get_main_queue(), ^{
-                NVReplay(gUnityView, gHostWindow, NVFrac(CGPointMake(0.3256, 0.5991)), nil, nil);
-            });
-        }
     });
 }
 
