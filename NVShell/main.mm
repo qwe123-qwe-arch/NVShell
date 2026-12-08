@@ -27,12 +27,18 @@ int main(int argc, char *argv[]) {
             NVOverlayInstall();
         });
         // 运行时把 UINotice / NoticeView 的弹窗方法指针置空，从根上不创建浮笙公告。
-        // Unity 程序集加载时间不定，后台队列里重试几次。
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
-            for (int i = 0; i < 6; i++) {
-                usleep(700 * 1000);
-                NVNeuterNotice();
-            }
+        // 必须在主线程、il2cpp 初始化完成后做；2018.3 老布局，方法指针不在槽 0。
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVNeuterNotice();
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVNeuterNotice();
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVNeuterNotice();
         });
         [ufw runUIApplicationMainWithArgc:argc argv:argv];
     }
