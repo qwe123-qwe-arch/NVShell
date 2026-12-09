@@ -34,13 +34,9 @@ static void NVAppendLog(const char *msg) {
     }
 }
 
-// Unity 2018.3 的 il2cpp MethodInfo 头字段不是“方法指针在前”：老布局 offset0 很可能是 name，
-// 直接改槽 0/1 会把 name/klass 写坏，运行时一访问就 SIGSEGV（139）。
-// 这里先用 dladdr 判定哪些槽真的指向可执行镜像，再只改这些代码指针槽。
-static int NVPatchMethodInfo(void *method, const char *methodName, const char *namePtr) {
+static int NVPatchMethodInfo(void *method, const char *methodName, const char *namePtr, const char *clsName) {
     if (!method) return 0;
     void **slot = (void **)method;
-    // 先确认 name 指针确实落在结构体前 6 个槽之一，否则说明布局判断不可靠，直接放弃写入。
     BOOL nameFound = NO;
     for (int i = 0; i < 6; i++) {
         if ((const char *)slot[i] == namePtr) { nameFound = YES; break; }
@@ -84,8 +80,8 @@ static int NVPatchMethodInfo(void *method, const char *methodName, const char *n
     }
     __sync_synchronize();
     char buf[256];
-    snprintf(buf, sizeof(buf), "patched %s slots=%d,%d", methodName ? methodName : "?",
-             codeSlots[0], nCode > 1 ? codeSlots[1] : -1);
+    snprintf(buf, sizeof(buf), "patched %s.%s slots=%d,%d", clsName ? clsName : "?",
+             methodName ? methodName : "?", codeSlots[0], nCode > 1 ? codeSlots[1] : -1);
     NVAppendLog(buf);
     return 1;
 }
@@ -98,7 +94,7 @@ static BOOL NVNameInList(const char *name, const char *const *list) {
     return NO;
 }
 
-static int NVProcessClass(void *cls, const char *const *methodNames,
+static int NVProcessClass(void *cls, const char *clsName, const char *const *methodNames,
                           NV_ClassGetMethods class_get_methods, NV_MethodGetName method_get_name) {
     if (!cls) return 0;
     int patched = 0;
@@ -108,17 +104,15 @@ static int NVProcessClass(void *cls, const char *const *methodNames,
         if (!m) break;
         const char *name = method_get_name(m);
         if (NVNameInList(name, methodNames)) {
-            patched += NVPatchMethodInfo(m, name, name);
+            patched += NVPatchMethodInfo(m, name, name, clsName);
         }
     }
     return patched;
 }
 
-// 必须在主线程、Unity 已跑起来后调用；用 il2cpp 导出 API 找到公告类并只替换代码指针槽。
 void NVNeuterNotice(void) {
-    static const char *kClasses[] = {"UINotice", "NoticeView", "Notice", NULL};
-    static const char *kMethods[] = {"UpdateNotice", "updateNotice", "ShowNotice",
-                                     "SetNotice", "Show", "Open", NULL};
+    static int gDone = 0;
+    if (gDone) return;
 
     NV_DomainGet domain_get = (NV_DomainGet)dlsym(RTLD_DEFAULT, "il2cpp_domain_get");
     NV_ThreadAttach thread_attach = (NV_ThreadAttach)dlsym(RTLD_DEFAULT, "il2cpp_thread_attach");
@@ -157,7 +151,7 @@ void NVNeuterNotice(void) {
 
     int count = image_get_class_count(image);
     int total = 0;
-    char hdr[128];
+    char hdr[256];
     snprintf(hdr, sizeof(hdr), "classes=%d", count);
     NVAppendLog(hdr);
 
@@ -165,13 +159,30 @@ void NVNeuterNotice(void) {
         void *cls = image_get_class(image, i);
         const char *name = cls ? class_get_name(cls) : NULL;
         if (!name) continue;
-        for (int k = 0; kClasses[k]; k++) {
-            if (strcmp(name, kClasses[k]) == 0) {
-                total += NVProcessClass(cls, kMethods, class_get_methods, method_get_name);
-                break;
+        BOOL noticeClass = (strstr(name, "Notice") != NULL);
+        static const char *kGlobal[] = {"UpdateNotice", "updateNotice", "ShowNotice", "SetNotice", NULL};
+        static const char *kLocal[] = {"Show", "Open", NULL};
+        total += NVProcessClass(cls, name, kGlobal, class_get_methods, method_get_name);
+        if (noticeClass) {
+            total += NVProcessClass(cls, name, kLocal, class_get_methods, method_get_name);
+            char list[1024];
+            snprintf(list, sizeof(list), "class %s:", name);
+            void *iter = NULL;
+            int mc = 0;
+            while (mc < 24) {
+                void *m = class_get_methods(cls, &iter);
+                if (!m) break;
+                const char *mn = method_get_name(m);
+                if (!mn) continue;
+                size_t cur = strlen(list);
+                if (cur + strlen(mn) + 8 >= sizeof(list)) break;
+                snprintf(list + cur, sizeof(list) - cur, " %s", mn);
+                mc++;
             }
+            NVAppendLog(list);
         }
     }
     snprintf(hdr, sizeof(hdr), "done patched=%d", total);
     NVAppendLog(hdr);
+    if (total > 0) gDone = 1;
 }
