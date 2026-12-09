@@ -165,6 +165,10 @@ void NVNeuterNotice(void) {
         total += NVProcessClass(cls, name, kGlobal, class_get_methods, method_get_name);
         if (noticeClass) {
             total += NVProcessClass(cls, name, kLocal, class_get_methods, method_get_name);
+            if (strstr(name, "GetNoticeCN") != NULL) {
+                static const char *kIter[] = {"MoveNext", NULL};
+                total += NVProcessClass(cls, name, kIter, class_get_methods, method_get_name);
+            }
             char list[1024];
             snprintf(list, sizeof(list), "class %s:", name);
             void *iter = NULL;
