@@ -161,7 +161,7 @@ void NVNeuterNotice(void) {
         if (!name) continue;
         BOOL noticeClass = (strstr(name, "Notice") != NULL);
         static const char *kGlobal[] = {"UpdateNotice", "updateNotice", "ShowNotice", "SetNotice", NULL};
-        static const char *kLocal[] = {"Show", "Open", NULL};
+        static const char *kLocal[] = {"Awake", "Activate", "Deactivate", "Show", "Open", NULL};
         total += NVProcessClass(cls, name, kGlobal, class_get_methods, method_get_name);
         if (noticeClass) {
             total += NVProcessClass(cls, name, kLocal, class_get_methods, method_get_name);
