@@ -26,7 +26,15 @@ int main(int argc, char *argv[]) {
                        dispatch_get_main_queue(), ^{
             NVOverlayInstall();
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.5 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVNeuterNotice();
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.8 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVNeuterNotice();
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.4 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVNeuterNotice();
         });
@@ -34,11 +42,11 @@ int main(int argc, char *argv[]) {
                        dispatch_get_main_queue(), ^{
             NVNeuterNotice();
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(10.0 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVNeuterNotice();
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(15.0 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(6.0 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVNeuterNotice();
         });
