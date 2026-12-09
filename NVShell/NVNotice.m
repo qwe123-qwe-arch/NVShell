@@ -13,6 +13,8 @@ typedef void *(*NV_ImageGetClass)(void *, int);
 typedef const char *(*NV_ClassGetName)(void *);
 typedef void *(*NV_ClassGetMethods)(void *, void **);
 typedef const char *(*NV_MethodGetName)(void *);
+typedef void **(*NV_DomainGetAssemblies)(void *, size_t *);
+typedef const char *(*NV_AssemblyGetName)(void *);
 
 static void *NVNoticeStub(void) { return NULL; }
 
@@ -110,6 +112,44 @@ static int NVProcessClass(void *cls, const char *clsName, const char *const *met
     return patched;
 }
 
+static int NVScanImage(void *image, int count, NV_ImageGetClass image_get_class,
+                       NV_ClassGetName class_get_name, NV_ClassGetMethods class_get_methods,
+                       NV_MethodGetName method_get_name) {
+    int total = 0;
+    for (int i = 0; i < count; i++) {
+        void *cls = image_get_class(image, i);
+        const char *name = cls ? class_get_name(cls) : NULL;
+        if (!name) continue;
+        BOOL noticeClass = (strstr(name, "Notice") != NULL);
+        static const char *kGlobal[] = {"UpdateNotice", "updateNotice", "ShowNotice", "SetNotice", NULL};
+        static const char *kLocal[] = {"Awake", "OnEnable", "Start", "Activate", "Deactivate", "Show", "Open", "get_Notice", "set_Notice", NULL};
+        total += NVProcessClass(cls, name, kGlobal, class_get_methods, method_get_name);
+        if (noticeClass) {
+            total += NVProcessClass(cls, name, kLocal, class_get_methods, method_get_name);
+            if (strstr(name, "GetNoticeCN") != NULL) {
+                static const char *kIter[] = {"MoveNext", NULL};
+                total += NVProcessClass(cls, name, kIter, class_get_methods, method_get_name);
+            }
+            char list[1024];
+            snprintf(list, sizeof(list), "class %s:", name);
+            void *iter = NULL;
+            int mc = 0;
+            while (mc < 24) {
+                void *m = class_get_methods(cls, &iter);
+                if (!m) break;
+                const char *mn = method_get_name(m);
+                if (!mn) continue;
+                size_t cur = strlen(list);
+                if (cur + strlen(mn) + 8 >= sizeof(list)) break;
+                snprintf(list + cur, sizeof(list) - cur, " %s", mn);
+                mc++;
+            }
+            NVAppendLog(list);
+        }
+    }
+    return total;
+}
+
 void NVNeuterNotice(void) {
     static int gDone = 0;
     if (gDone) return;
@@ -138,55 +178,42 @@ void NVNeuterNotice(void) {
     }
     thread_attach(domain);
 
-    void *assembly = domain_assembly_open(domain, "Assembly-CSharp");
-    if (!assembly) {
-        NVAppendLog("NVNeuterNotice: Assembly-CSharp not found");
-        return;
-    }
-    void *image = assembly_get_image(assembly);
-    if (!image) {
-        NVAppendLog("NVNeuterNotice: image nil");
-        return;
-    }
+    NV_DomainGetAssemblies domain_get_assemblies = (NV_DomainGetAssemblies)dlsym(RTLD_DEFAULT, "il2cpp_domain_get_assemblies");
+    NV_AssemblyGetName assembly_get_name = (NV_AssemblyGetName)dlsym(RTLD_DEFAULT, "il2cpp_assembly_get_name");
 
-    int count = image_get_class_count(image);
     int total = 0;
     char hdr[256];
-    snprintf(hdr, sizeof(hdr), "classes=%d", count);
-    NVAppendLog(hdr);
 
-    for (int i = 0; i < count; i++) {
-        void *cls = image_get_class(image, i);
-        const char *name = cls ? class_get_name(cls) : NULL;
-        if (!name) continue;
-        BOOL noticeClass = (strstr(name, "Notice") != NULL);
-        static const char *kGlobal[] = {"UpdateNotice", "updateNotice", "ShowNotice", "SetNotice", NULL};
-        static const char *kLocal[] = {"Awake", "Activate", "Deactivate", "Show", "Open", NULL};
-        total += NVProcessClass(cls, name, kGlobal, class_get_methods, method_get_name);
-        if (noticeClass) {
-            total += NVProcessClass(cls, name, kLocal, class_get_methods, method_get_name);
-            if (strstr(name, "GetNoticeCN") != NULL) {
-                static const char *kIter[] = {"MoveNext", NULL};
-                total += NVProcessClass(cls, name, kIter, class_get_methods, method_get_name);
+    if (!domain_get_assemblies || !assembly_get_name) {
+        NVAppendLog("no assemblies api, fallback Assembly-CSharp");
+        void *assembly = domain_assembly_open(domain, "Assembly-CSharp");
+        void *image = assembly ? assembly_get_image(assembly) : NULL;
+        if (image) {
+            int count = image_get_class_count(image);
+            snprintf(hdr, sizeof(hdr), "classes=%d", count);
+            NVAppendLog(hdr);
+            total += NVScanImage(image, count, image_get_class, class_get_name, class_get_methods, method_get_name);
+        }
+    } else {
+        size_t n = 0;
+        void **asms = domain_get_assemblies(domain, &n);
+        snprintf(hdr, sizeof(hdr), "assemblies=%zu", n);
+        NVAppendLog(hdr);
+        for (size_t a = 0; a < n; a++) {
+            const char *aname = assembly_get_name(asms[a]);
+            void *image = assembly_get_image(asms[a]);
+            if (!image) continue;
+            int count = image_get_class_count(image);
+            int hit = NVScanImage(image, count, image_get_class, class_get_name, class_get_methods, method_get_name);
+            if (hit > 0) {
+                snprintf(hdr, sizeof(hdr), "asm %s classes=%d patched=%d", aname ? aname : "?", count, hit);
+                NVAppendLog(hdr);
             }
-            char list[1024];
-            snprintf(list, sizeof(list), "class %s:", name);
-            void *iter = NULL;
-            int mc = 0;
-            while (mc < 24) {
-                void *m = class_get_methods(cls, &iter);
-                if (!m) break;
-                const char *mn = method_get_name(m);
-                if (!mn) continue;
-                size_t cur = strlen(list);
-                if (cur + strlen(mn) + 8 >= sizeof(list)) break;
-                snprintf(list + cur, sizeof(list) - cur, " %s", mn);
-                mc++;
-            }
-            NVAppendLog(list);
+            total += hit;
         }
     }
+
     snprintf(hdr, sizeof(hdr), "done patched=%d", total);
     NVAppendLog(hdr);
-    if (total > 0) gDone = 1;
+    if (total >= 6) gDone = 1;
 }
