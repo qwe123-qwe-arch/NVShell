@@ -3,6 +3,7 @@
 #include <string>
 #import "NVNotice.h"
 #import "NVOverlay.h"
+#import "NVPet.h"
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
@@ -25,6 +26,11 @@ int main(int argc, char *argv[]) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVOverlayInstall();
+        });
+
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVPetInstall();
         });
 
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.8 * NSEC_PER_SEC)),
