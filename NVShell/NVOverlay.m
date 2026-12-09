@@ -1,13 +1,8 @@
 #import "NVOverlay.h"
+#import "NVNotice.h"
 #import <stdarg.h>
 #import <objc/message.h>
 #import <QuartzCore/QuartzCore.h>
-
-// v24：真机已验证 Unity 正常渲染（CAMetalLayer 1170x2532）。核心变化：
-//  1. 启动即调用 UnityAppController 的 showUnityWindow / pause:NO，把 Unity 自己的窗口拉起来
-//     （嵌入启动时它常处于隐藏/暂停状态 → 黑屏）。
-//  2. 启动后 1.4 秒即盖首页，不留纯 Unity 首屏，也不再显示诊断条。
-//  3. 点卡片后真实触摸重放进 Unity，并在进入后自动点掉「浮笙版」公告。
 
 static UIView *gHomeView = nil;
 static UIView *gRouterView = nil;
@@ -15,14 +10,10 @@ static UIButton *gBall = nil;
 static UIWindow *gHostWindow = nil;
 static UIView *gUnityView = nil;
 static UILabel *gHUD = nil;
-static UILabel *gDIAG = nil;
-static NSTimer *gDiagTimer = nil;
 static int gAttachTries = 0;
 static BOOL gBusy = NO;
 
 static UIView *NVScanForUnity(UIView *root);
-
-#pragma mark - 日志
 
 static void NVLog(NSString *fmt, ...) {
     va_list args;
@@ -69,8 +60,6 @@ static void NVHUD(NSString *text) {
     });
 }
 
-#pragma mark - Unity 唤醒
-
 static id NVUnityFramework(void) {
     Class c = NSClassFromString(@"UnityFramework");
     if (!c) { return nil; }
@@ -108,68 +97,6 @@ static void NVWakeUnity(void) {
     }
 }
 
-#pragma mark - 诊断
-
-static NSString *NVDescribeLayer(UIView *v) {
-    CALayer *l = v.layer;
-    NSString *s = NSStringFromClass([l class]);
-    if ([l isKindOfClass:[CAMetalLayer class]]) {
-        CAMetalLayer *m = (CAMetalLayer *)l;
-        s = [s stringByAppendingFormat:@" draw=%.0fx%.0f", m.drawableSize.width, m.drawableSize.height];
-    }
-    return s;
-}
-
-static void NVUpdateDiag(void) {
-    if (!gDIAG) { return; }
-    NSMutableString *t = [NSMutableString string];
-    UIApplication *app = UIApplication.sharedApplication;
-    [t appendFormat:@"state=%ld windows=%lu\n", (long)app.applicationState, (unsigned long)app.windows.count];
-    for (UIWindow *w in app.windows) {
-        [t appendFormat:@"· %@ lv=%.0f hid=%d %@\n", NSStringFromClass([w class]), w.windowLevel, w.hidden, NSStringFromClass([w.rootViewController class])];
-    }
-    UIView *uv = gUnityView;
-    if (uv) {
-        [t appendFormat:@"UnityView %@ %@ hid=%d a=%.2f\n", NSStringFromClass([uv class]), NSStringFromCGRect(uv.frame), uv.hidden, uv.alpha];
-        [t appendFormat:@"layer %@\n", NVDescribeLayer(uv)];
-    } else {
-        [t appendString:@"UnityView 未找到\n"];
-    }
-    gDIAG.text = t;
-}
-
-static void NVStartDiag(void) {
-    if (!gHostWindow) { return; }
-    if (!gDIAG) {
-        CGRect b = gHostWindow.bounds;
-        gDIAG = [[UILabel alloc] initWithFrame:CGRectMake(8, 44, b.size.width - 16, 96)];
-        gDIAG.font = [UIFont fontWithName:@"Menlo" size:8] ?: [UIFont systemFontOfSize:8];
-        gDIAG.textColor = UIColor.greenColor;
-        gDIAG.backgroundColor = [UIColor colorWithWhite:0 alpha:0.55];
-        gDIAG.numberOfLines = 0;
-        gDIAG.userInteractionEnabled = NO;
-        gDIAG.tag = 90213;
-        [gHostWindow addSubview:gDIAG];
-    }
-    NVUpdateDiag();
-    [gDiagTimer invalidate];
-    gDiagTimer = [NSTimer scheduledTimerWithTimeInterval:1.0 repeats:YES block:^(NSTimer *tm) {
-        if (!gUnityView && gHostWindow) {
-            gUnityView = NVScanForUnity(gHostWindow);
-        }
-        NVUpdateDiag();
-    }];
-}
-
-static void NVStopDiag(void) {
-    [gDiagTimer invalidate];
-    gDiagTimer = nil;
-    [gDIAG removeFromSuperview];
-    gDIAG = nil;
-}
-
-#pragma mark - 找 Unity
-
 static BOOL NVClassHas(UIView *v, NSString *needle) {
     return [NSStringFromClass(v.class) containsString:needle];
 }
@@ -178,7 +105,7 @@ static UIView *NVScanForUnity(UIView *root) {
     if (!root) { return nil; }
     if (NVClassHas(root, @"UnityView")) { return root; }
     for (UIView *sv in root.subviews) {
-        if (sv == gHomeView || sv == gBall || sv == gRouterView || sv.tag == 90213) { continue; }
+        if (sv == gHomeView || sv == gBall || sv == gRouterView || sv.tag == 90213 || sv.tag == 90214) { continue; }
         UIView *f = NVScanForUnity(sv);
         if (f) { return f; }
     }
@@ -195,8 +122,6 @@ static UIWindow *NVHostWindow(void) {
     }
     return key ?: first;
 }
-
-#pragma mark - 触摸重放
 
 static void NVReplay(UIView *unity, UIWindow *win, CGPoint pt, UITouch *real, UIEvent *ev) {
     if (!unity) { return; }
@@ -233,6 +158,7 @@ static CGPoint NVFrac(CGPoint f) {
 
 static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     if (gBusy) { return; }
+    NVNeuterNotice();
     gBusy = YES;
     UIView *unity = gUnityView;
     UIWindow *win = gHostWindow;
@@ -241,20 +167,41 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     NVLog(@"进入流程 import=%d unity=%@", importFlow, NSStringFromClass(unity.class));
 
     dispatch_async(dispatch_get_main_queue(), ^{
-        // 先点 Unity 自己的按钮（此时首页覆盖层还在，Unity 仍能收到底层触摸）
+        UIView *cover = [[UIView alloc] initWithFrame:win.bounds];
+        cover.backgroundColor = UIColor.whiteColor;
+        cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        cover.tag = 90214;
+        UILabel *tip = [[UILabel alloc] initWithFrame:cover.bounds];
+        tip.text = @"正在打开编辑器…";
+        tip.textColor = [UIColor colorWithWhite:0.35 alpha:1];
+        tip.font = [UIFont systemFontOfSize:15 weight:UIFontWeightMedium];
+        tip.textAlignment = NSTextAlignmentCenter;
+        [cover addSubview:tip];
+        [win addSubview:cover];
         NVReplay(unity, win, target, touch, event);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVReplay(unity, win, target, nil, nil);
         });
-        // 进入编辑器后会弹 Unity/C# 的「浮笙版」公告，原生层删不掉，只能点它的「取消」
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.05 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.75 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVReplay(unity, win, cancelPt, nil, nil);
         });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.35 * NSEC_PER_SEC)),
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.15 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
             NVReplay(unity, win, cancelPt, nil, nil);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.55 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVReplay(unity, win, cancelPt, nil, nil);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.05 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVReplay(unity, win, cancelPt, nil, nil);
+        });
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.6 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            [cover removeFromSuperview];
         });
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.75 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
@@ -265,8 +212,6 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
         });
     });
 }
-
-#pragma mark - 触摸路由
 
 @interface NVRouteView : UIView
 @property (nonatomic, assign) CGRect cardRect;
@@ -282,9 +227,7 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     NSTimer *_longTimer;
 }
 
-- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    return YES;
-}
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event { return YES; }
 
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     _touch = touches.anyObject;
@@ -324,9 +267,7 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     }
 }
 
-- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    [_longTimer invalidate];
-}
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event { [_longTimer invalidate]; }
 
 - (void)manualMode {
     NVLog(@"手动模式");
@@ -336,8 +277,6 @@ static void NVPlayEnter(BOOL importFlow, UITouch *touch, UIEvent *event) {
     if (gBall) { gBall.hidden = NO; [gHostWindow bringSubviewToFront:gBall]; }
 }
 @end
-
-#pragma mark - 首页挂载
 
 @interface NVBallHost : NSObject
 @end
@@ -355,7 +294,7 @@ static void NVEnsureBall(void) {
     b.frame = CGRectMake(W - 40, safeTop + 6, 30, 30);
     b.backgroundColor = [UIColor colorWithWhite:0 alpha:0.28];
     b.layer.cornerRadius = 15;
-    [b setTitle:@"\u2302" forState:UIControlStateNormal];
+    [b setTitle:@"⌂" forState:UIControlStateNormal];
     [b setTitleColor:[UIColor colorWithWhite:1 alpha:0.85] forState:UIControlStateNormal];
     b.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
     [b addTarget:gBallHost action:@selector(tap:) forControlEvents:UIControlEventTouchUpInside];
@@ -411,13 +350,10 @@ static void NVAttach(void) {
     NVHUD(@"NV MAX v24 · 点卡片进入");
 }
 
-#pragma mark - 对外接口
-
 void NVOverlayInstall(void) {
     if (gHomeView) { gHomeView.hidden = NO; return; }
     gHostWindow = NVHostWindow();
     NVWakeUnity();
-    // 只等 Unity 窗口建好就盖首页，不再留纯 Unity 首屏，也不显示诊断条
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.4 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         gHostWindow = NVHostWindow();
