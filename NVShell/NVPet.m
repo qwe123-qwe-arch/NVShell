@@ -1,9 +1,6 @@
 #import "NVPet.h"
 #import <UIKit/UIKit.h>
-
-@interface NVWorldBridge : NSObject
-+ (UIViewController *)makeVC;
-@end
+#import <objc/message.h>
 
 static UIWindow *gPetWindow = nil;
 static UIImageView *gPetView = nil;
@@ -42,7 +39,9 @@ static UIImageView *gPetView = nil;
     if (g.state != UIGestureRecognizerStateBegan) return;
     UIViewController *root = self.win.rootViewController;
     if (root.presentedViewController) return;
-    UIViewController *vc = [NVWorldBridge makeVC];
+    Class cls = NSClassFromString(@"NVWorldBridge");
+    if (!cls) { NSLog(@"NV: world bridge missing"); return; }
+    UIViewController *vc = ((id (*)(id, SEL))objc_msgSend)(cls, NSSelectorFromString(@"makeVC"));
     if (vc) [root presentViewController:vc animated:YES completion:nil];
 }
 
