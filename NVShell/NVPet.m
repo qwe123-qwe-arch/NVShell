@@ -1,6 +1,9 @@
 #import "NVPet.h"
 #import <UIKit/UIKit.h>
-#import "NVShell-Swift.h"
+
+@interface NVWorldBridge : NSObject
++ (UIViewController *)makeVC;
+@end
 
 static UIWindow *gPetWindow = nil;
 static UIImageView *gPetView = nil;
