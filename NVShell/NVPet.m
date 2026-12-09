@@ -1,5 +1,6 @@
 #import "NVPet.h"
 #import <UIKit/UIKit.h>
+#import "NVShell-Swift.h"
 
 static UIWindow *gPetWindow = nil;
 static UIImageView *gPetView = nil;
@@ -32,6 +33,14 @@ static UIImageView *gPetView = nil;
             self.pet.transform = CGAffineTransformIdentity;
         }];
     }];
+}
+
+- (void)longPress:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    UIViewController *root = self.win.rootViewController;
+    if (root.presentedViewController) return;
+    UIViewController *vc = [NVWorldBridge makeVC];
+    if (vc) [root presentViewController:vc animated:YES completion:nil];
 }
 
 - (void)bob {
@@ -74,6 +83,9 @@ static void NVPetShow(UIImage *img) {
     [iv addGestureRecognizer:pan];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:c action:@selector(tap:)];
     [iv addGestureRecognizer:tap];
+    UILongPressGestureRecognizer *lp = [[UILongPressGestureRecognizer alloc] initWithTarget:c action:@selector(longPress:)];
+    lp.minimumPressDuration = 0.6;
+    [iv addGestureRecognizer:lp];
 
     c.win = win; c.pet = iv;
     gCtl = c; gPetWindow = win; gPetView = iv;
