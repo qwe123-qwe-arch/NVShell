@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 
+// 按压缩放 + 回弹动画
 struct NVPressStyle: ButtonStyle {
     var scale: CGFloat = 0.94
     var opacity: Double = 0.94
