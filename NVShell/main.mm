@@ -4,6 +4,7 @@
 #import "NVNotice.h"
 #import "NVOverlay.h"
 #import "NVPet.h"
+#import "NVTouchFX.h"
 
 int main(int argc, char *argv[]) {
     @autoreleasepool {
@@ -22,6 +23,7 @@ int main(int argc, char *argv[]) {
         }
 
         NVPoisonNoticePrefs();
+        NVTouchFXInstall();
 
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
