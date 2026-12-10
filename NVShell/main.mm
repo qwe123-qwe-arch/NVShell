@@ -5,7 +5,11 @@
 #import "NVPet.h"
 #import "NVTouchFX.h"
 
+#ifdef __cplusplus
+extern "C" int NVFallbackLaunch(int argc, char *argv[]);
+#else
 extern int NVFallbackLaunch(int argc, char *argv[]);
+#endif
 
 static void *NVLoadUnityFramework(void) {
     NSString *fwPath = [[[NSBundle mainBundle] privateFrameworksPath]
@@ -40,7 +44,7 @@ static int NVRunMain(int argc, char *argv[]) {
         run = (RunFn)dlsym(RTLD_NEXT, "runUIApplicationMainWithArgc");
     }
     if (!run) {
-        NSLog(@"NV: runUIApplicationMainWithArgc missing");
+        NSLog(@"NV: runUIApplicationMainWithArgc missing -> native shell");
         return NVFallbackLaunch(argc, argv);
     }
 
