@@ -29,22 +29,51 @@ static void *NVLoadUnityFramework(void) {
     return h;
 }
 
-static int NVRunMain(int argc, char *argv[]) {
-    typedef int (*RunFn)(int, char**);
-    RunFn run = NULL;
-
+static int (*NVRunFn(void))(int, char **) {
     void *h = NVLoadUnityFramework();
-    if (h) {
-        run = (RunFn)dlsym(h, "runUIApplicationMainWithArgc");
+    int (*run)(int, char **) = NULL;
+    if (h) { run = (int (*)(int, char **))dlsym(h, "runUIApplicationMainWithArgc"); }
+    if (!run) { run = (int (*)(int, char **))dlsym(RTLD_DEFAULT, "runUIApplicationMainWithArgc"); }
+    if (!run) { run = (int (*)(int, char **))dlsym(RTLD_NEXT, "runUIApplicationMainWithArgc"); }
+    return run;
+}
+
+// UnityFramework 的 ObjC 入口：+getInstance 然后 -runUIApplicationMainWithArgc:argv:
+static BOOL NVRunUnityViaObjC(int argc, char *argv[]) {
+    Class uf = NSClassFromString(@"UnityFramework");
+    if (!uf) {
+        NSLog(@"NV: UnityFramework class missing");
+        return NO;
     }
-    if (!run) {
-        run = (RunFn)dlsym(RTLD_DEFAULT, "runUIApplicationMainWithArgc");
+    id inst = nil;
+    SEL g = NSSelectorFromString(@"getInstance");
+    if ([uf respondsToSelector:g]) {
+        id (*gf)(id, SEL) = (id (*)(id, SEL))[uf methodForSelector:g];
+        inst = gf(uf, g);
     }
-    if (!run) {
-        run = (RunFn)dlsym(RTLD_NEXT, "runUIApplicationMainWithArgc");
+    if (!inst) {
+        NSLog(@"NV: UnityFramework instance missing");
+        return NO;
     }
+    SEL r = NSSelectorFromString(@"runUIApplicationMainWithArgc:argv:");
+    if (![inst respondsToSelector:r]) {
+        NSLog(@"NV: runUIApplicationMainWithArgc:argv: missing");
+        return NO;
+    }
+    NSLog(@"NV: unity start via ObjC");
+    void (*rf)(id, SEL, int, char **) = (void (*)(id, SEL, int, char **))[inst methodForSelector:r];
+    rf(inst, r, argc, argv);
+    return YES;
+}
+
+static int NVRunMain(int argc, char *argv[]) {
+    int (*run)(int, char **) = NVRunFn();
     if (!run) {
-        NSLog(@"NV: runUIApplicationMainWithArgc missing -> native shell");
+        NSLog(@"NV: runUIApplicationMainWithArgc missing -> try ObjC entry");
+        if (NVRunUnityViaObjC(argc, argv)) {
+            return 0;
+        }
+        NSLog(@"NV: unity core unavailable -> native shell");
         return NVFallbackLaunch(argc, argv);
     }
 
