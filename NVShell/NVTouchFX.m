@@ -93,7 +93,7 @@ static void NVRippleAt(CGPoint p) {
     UIWindow *overlay = NVFXOverlayWindow();
     CGPoint pw = p;
     if (overlay) {
-        pw = [v convertPoint:p toWindow:overlay];
+        pw = [v convertPoint:p toView:overlay];
     }
     NVRippleAt(pw);
 }
