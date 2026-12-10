@@ -5,6 +5,19 @@
 static UIWindow *gPetWindow = nil;
 static UIImageView *gPetView = nil;
 
+static UIWindowScene *NVActiveScene(void) {
+    for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+        if ([s isKindOfClass:[UIWindowScene class]]) {
+            UISceneActivationState st = s.activationState;
+            if (st == UISceneActivationStateForegroundActive ||
+                st == UISceneActivationStateForegroundInactive) {
+                return (UIWindowScene *)s;
+            }
+        }
+    }
+    return nil;
+}
+
 @interface NVPetController : NSObject
 @property(nonatomic, strong) UIWindow *win;
 @property(nonatomic, strong) UIImageView *pet;
@@ -18,7 +31,7 @@ static UIImageView *gPetView = nil;
     CGPoint c = w.center;
     c.x += t.x; c.y += t.y;
     [g setTranslation:CGPointZero inView:w];
-    CGRect sc = [UIScreen mainScreen].bounds;
+    CGRect sc = w.windowScene ? w.windowScene.coordinateSpace.bounds : [UIScreen mainScreen].bounds;
     CGFloat hw = w.bounds.size.width / 2.0, hh = w.bounds.size.height / 2.0;
     c.x = MAX(hw + 4, MIN(sc.size.width - hw - 4, c.x));
     c.y = MAX(hh + 50, MIN(sc.size.height - hh - 30, c.y));
@@ -62,17 +75,35 @@ static NSString *NVPetCachePath(void) {
 
 static void NVPetShow(UIImage *img) {
     if (gCtl || !img) return;
-    NVPetController *c = [[NVPetController alloc] init];
-    CGRect sc = [UIScreen mainScreen].bounds;
+
+    UIWindowScene *scene = NVActiveScene();
+    if (!scene) {
+        NSLog(@"NV: pet defers, no active scene");
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVPetShow(img);
+        });
+        return;
+    }
+
+    CGRect sc = scene.coordinateSpace.bounds;
     CGFloat wpt = 118.0;
     CGFloat hpt = wpt * img.size.height / img.size.width;
 
-    UIWindow *win = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, wpt, hpt)];
-    win.windowLevel = UIWindowLevelNormal + 10;
+    NVPetController *c = [[NVPetController alloc] init];
+
+    UIWindow *win = [[UIWindow alloc] initWithWindowScene:scene];
+    win.frame = CGRectMake(0, 0, wpt, hpt);
+    win.windowLevel = UIWindowLevelNormal + 20;
     win.backgroundColor = [UIColor clearColor];
     win.rootViewController = [[UIViewController alloc] init];
     win.rootViewController.view.backgroundColor = [UIColor clearColor];
-    win.center = CGPointMake(sc.size.width - wpt / 2 - 8, sc.size.height - hpt / 2 - 110);
+
+    CGFloat safeBottom = 0;
+    if (@available(iOS 11.0, *)) { safeBottom = scene.keyWindow.safeAreaInsets.bottom; }
+    CGFloat cx = sc.size.width - wpt / 2 - 10;
+    CGFloat cy = sc.size.height - hpt / 2 - safeBottom - 96;
+    win.center = CGPointMake(cx, cy);
     win.hidden = NO;
 
     UIImageView *iv = [[UIImageView alloc] initWithImage:img];
@@ -92,7 +123,7 @@ static void NVPetShow(UIImage *img) {
     c.win = win; c.pet = iv;
     gCtl = c; gPetWindow = win; gPetView = iv;
     [c bob];
-    NSLog(@"NV: pet installed");
+    NSLog(@"NV: pet installed at %.0f,%.0f", cx, cy);
 }
 
 static void NVPetFetch(void) {
