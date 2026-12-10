@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 
+// 内核加载失败时（如模拟器/缺库）直接起原生外壳，避免直接退出
 @interface NVFallbackAppDelegate : UIResponder <UIApplicationDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
