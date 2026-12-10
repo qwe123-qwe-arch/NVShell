@@ -5,6 +5,8 @@
 #import "NVPet.h"
 #import "NVTouchFX.h"
 
+extern int NVFallbackLaunch(int argc, char *argv[]);
+
 static void *NVLoadUnityFramework(void) {
     NSString *fwPath = [[[NSBundle mainBundle] privateFrameworksPath]
                         stringByAppendingPathComponent:@"UnityFramework.framework"];
@@ -39,7 +41,7 @@ static int NVRunMain(int argc, char *argv[]) {
     }
     if (!run) {
         NSLog(@"NV: runUIApplicationMainWithArgc missing");
-        return 1;
+        return NVFallbackLaunch(argc, argv);
     }
 
     NVPoisonNoticePrefs();
