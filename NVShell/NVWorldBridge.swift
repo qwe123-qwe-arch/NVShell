@@ -1,6 +1,6 @@
 import SwiftUI
 
-@objc class NVWorldBridge : NSObject {
+@objc(NVWorldBridge) class NVWorldBridge : NSObject {
     @objc static func makeVC() -> UIViewController {
         let vc = UIHostingController(rootView: NVMaxWorldView())
         vc.overrideUserInterfaceStyle = .light
