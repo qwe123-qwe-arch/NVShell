@@ -4,9 +4,42 @@
 #import <objc/runtime.h>
 
 static char kNVFXKey;
+static UIWindow *gFXWin = nil;
 
-static void NVRippleAt(CGPoint p, UIWindow *w) {
+static UIWindowScene *NVFXScene(void) {
+    for (UIScene *s in [UIApplication sharedApplication].connectedScenes) {
+        if ([s isKindOfClass:[UIWindowScene class]]) {
+            UISceneActivationState st = s.activationState;
+            if (st == UISceneActivationStateForegroundActive ||
+                st == UISceneActivationStateForegroundInactive) {
+                return (UIWindowScene *)s;
+            }
+        }
+    }
+    return nil;
+}
+
+// 透明覆盖窗：只用来画波纹，userInteractionEnabled=NO 不拦触摸
+static UIWindow *NVFXOverlayWindow(void) {
+    if (gFXWin) return gFXWin;
+    UIWindowScene *scene = NVFXScene();
+    if (!scene) return nil;
+    UIWindow *w = [[UIWindow alloc] initWithWindowScene:scene];
+    w.frame = scene.coordinateSpace.bounds;
+    w.windowLevel = UIWindowLevelNormal + 19;
+    w.backgroundColor = [UIColor clearColor];
+    w.rootViewController = [[UIViewController alloc] init];
+    w.rootViewController.view.backgroundColor = [UIColor clearColor];
+    w.rootViewController.view.userInteractionEnabled = NO;
+    w.hidden = NO;
+    gFXWin = w;
+    return w;
+}
+
+static void NVRippleAt(CGPoint p) {
+    UIWindow *w = NVFXOverlayWindow();
     if (!w) return;
+
     CGFloat d = 64.0;
     CGRect box = CGRectMake(0, 0, d, d);
 
@@ -14,11 +47,11 @@ static void NVRippleAt(CGPoint p, UIWindow *w) {
     ring.frame = box;
     ring.position = p;
     ring.path = [UIBezierPath bezierPathWithOvalInRect:box].CGPath;
-    ring.fillColor = [UIColor clearColor].CGColor;
-    ring.strokeColor = [UIColor colorWithRed:0.24 green:0.54 blue:0.98 alpha:0.9].CGColor;
+    ring.fillColor = [UIColor colorWithRed:0.24 green:0.54 blue:0.98 alpha:0.18].CGColor;
+    ring.strokeColor = [UIColor colorWithRed:0.24 green:0.54 blue:0.98 alpha:0.95].CGColor;
     ring.lineWidth = 2.0;
 
-    [w.layer addSublayer:ring];
+    [w.rootViewController.view.layer addSublayer:ring];
 
     CABasicAnimation *sc = [CABasicAnimation animationWithKeyPath:@"transform.scale"];
     sc.fromValue = @(0.18);
@@ -57,13 +90,17 @@ static void NVRippleAt(CGPoint p, UIWindow *w) {
     UIView *v = g.view;
     if (!v) return;
     CGPoint p = [g locationInView:v];
-    UIWindow *win = v.window;
-    if (!win) win = (UIWindow *)v;
-    NVRippleAt(p, win);
+    UIWindow *overlay = NVFXOverlayWindow();
+    CGPoint pw = p;
+    if (overlay) {
+        pw = [v convertPoint:p toWindow:overlay];
+    }
+    NVRippleAt(pw);
 }
 
 - (void)attachWindow:(UIWindow *)w {
-    if (!w || objc_getAssociatedObject(w, &kNVFXKey)) return;
+    if (!w || gFXWin == w) return;
+    if (objc_getAssociatedObject(w, &kNVFXKey)) return;
     objc_setAssociatedObject(w, &kNVFXKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     UITapGestureRecognizer *t = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(onTap:)];
     t.cancelsTouchesInView = NO;
@@ -71,11 +108,29 @@ static void NVRippleAt(CGPoint p, UIWindow *w) {
     t.delaysTouchesEnded = NO;
     t.delegate = self;
     [w addGestureRecognizer:t];
+    NSLog(@"NV: fx attached to %@", NSStringFromClass(w.class));
 }
 
 @end
 
 static NVTouchFXHandler *gFX = nil;
+
+static void NVFXScan(void) {
+    UIApplication *app = [UIApplication sharedApplication];
+    if (!app) return;
+    NVFXOverlayWindow();
+    for (UIWindow *w in app.windows) {
+        [gFX attachWindow:w];
+    }
+    if (@available(iOS 13.0, *)) {
+        for (UIScene *s in app.connectedScenes) {
+            if (![s isKindOfClass:[UIWindowScene class]]) continue;
+            for (UIWindow *w in ((UIWindowScene *)s).windows) {
+                [gFX attachWindow:w];
+            }
+        }
+    }
+}
 
 void NVTouchFXInstall(void) {
     if (gFX) return;
@@ -83,17 +138,18 @@ void NVTouchFXInstall(void) {
     [[NSNotificationCenter defaultCenter] addObserverForName:UIWindowDidBecomeKeyNotification
                                                       object:nil
                                                        queue:[NSOperationQueue mainQueue]
-                                                  usingBlock:^(NSNotification *note) {
+                                                   usingBlock:^(NSNotification *note) {
         id obj = note.object;
         if ([obj isKindOfClass:[UIWindow class]]) {
             [gFX attachWindow:(UIWindow *)obj];
         }
     }];
-    UIApplication *app = [UIApplication sharedApplication];
-    if (app) {
-        for (UIWindow *w in app.windows) {
-            [gFX attachWindow:w];
-        }
+    NVFXScan();
+    for (int i = 1; i <= 30; i++) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.5 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            NVFXScan();
+        });
     }
     NSLog(@"NV: touch fx installed");
 }
