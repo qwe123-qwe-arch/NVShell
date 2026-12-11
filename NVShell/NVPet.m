@@ -132,7 +132,7 @@ static void NVPetFetch(void) {
         UIImage *img = [UIImage imageWithData:d];
         if (img) { NVPetShow(img); return; }
     }
-    NSURL *u = [NSURL URLWithString:@"https://aka.doubaocdn.com/s/OwmrpJUUZS"];
+    NSURL *u = [NSURL URLWithString:@"https://aka.doubaocdn.com/s/EOCbauJkfz"];
     NSURLSessionDataTask *t = [[NSURLSession sharedSession] dataTaskWithURL:u completionHandler:^(NSData *data, NSURLResponse *resp, NSError *err) {
         if (data.length < 1000) { NSLog(@"NV: pet fetch failed %@", err); return; }
         UIImage *img = [UIImage imageWithData:data];
@@ -147,6 +147,7 @@ static void NVPetFetch(void) {
 
 void NVPetInstall(void) {
     if (gCtl) return;
+    [[NSFileManager defaultManager] removeItemAtPath:NVPetCachePath() error:nil];
     UIImage *local = [UIImage imageNamed:@"pet512"];
     if (local) { NVPetShow(local); return; }
     NVPetFetch();
