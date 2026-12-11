@@ -9,6 +9,7 @@ extern "C" {
 BOOL NVUnityLoad(void);
 void NVUnityBoot(NSDictionary * _Nullable launchOptions);
 void NVUnityShow(void);
+int  NVUnityMain(int argc, char *argv[]);
 
 #ifdef __cplusplus
 }
