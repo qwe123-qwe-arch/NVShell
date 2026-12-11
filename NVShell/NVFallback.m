@@ -6,7 +6,7 @@
 @end
 
 static UIViewController *NVFactoryViewController(void) {
-    NSArray *names = @[@"NVShell.NVOverlayFactory", @"NVOverlayFactory", @"NVShell.NVMaxHomeFactory"];
+    NSArray *names = @[@"NVShell.NVWhiteHomeFactory", @"NVWhiteHomeFactory", @"NVShell.NVOverlayFactory", @"NVShell.NVMaxHomeFactory"];
     for (NSString *n in names) {
         Class f = NSClassFromString(n);
         SEL sel = NSSelectorFromString(@"makeViewController");
