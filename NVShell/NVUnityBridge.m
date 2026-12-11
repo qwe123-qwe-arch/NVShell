@@ -5,8 +5,8 @@
 @interface UnityFramework : NSObject
 + (UnityFramework *)getInstance;
 - (void)runEmbeddedWithArgc:(int)argc argv:(char **)argv appLaunchOpts:(NSDictionary *)opts;
+- (void)runUIApplicationMainWithArgc:(int)argc argv:(char **)argv;
 - (void)showUnityWindow;
-- (void)setDataBundleId:(const char *)bundleId;
 @end
 
 static UnityFramework *_nvFW = nil;
@@ -32,4 +32,10 @@ void NVUnityBoot(NSDictionary *launchOptions) {
 
 void NVUnityShow(void) {
     if (_nvFW) [_nvFW showUnityWindow];
+}
+
+int NVUnityMain(int argc, char *argv[]) {
+    if (!NVUnityLoad()) return 1;
+    [_nvFW runUIApplicationMainWithArgc:argc argv:argv];
+    return 0;
 }
