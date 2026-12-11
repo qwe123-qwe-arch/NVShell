@@ -1,10 +1,5 @@
 // NVRouteFix.m
 // 修正 NVRouteView 全屏 pointInside 返回 YES 导致 Unity 收不到触摸的问题。
-// 不改 NVOverlay.m（避免整文件重写），在运行时把 -pointInside:withEvent: 换成热区判定版：
-//   1) 自己 hidden            -> 不接管
-//   2) 没有热区               -> 不接管
-//   3) 命中 cardRect/importRect -> 接管
-//   4) 其余：首页白底盖着时吞掉（避免点穿到 Unity 看不见的界面），首页收起后全部还给 Unity
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -18,10 +13,11 @@ static CGRect NVGetRect(id view, const char *selName) {
 
 // 首页容器：与 window 等大、白色不透明、且可见
 static BOOL NVHomeVisibleOver(id router) {
-    UIView *win = router.window;
+    UIView *rv = (UIView *)router;
+    UIWindow *win = [rv window];
     if (!win) { return NO; }
     for (UIView *v in win.subviews) {
-        if (v == router || v.hidden) { continue; }
+        if (v == rv || v.hidden) { continue; }
         if (v.alpha < 0.05) { continue; }
         if (!CGRectEqualToRect(v.frame, win.bounds)) { continue; }
         UIColor *bg = v.backgroundColor;
@@ -34,7 +30,7 @@ static BOOL NVHomeVisibleOver(id router) {
 }
 
 static BOOL NVRoutePointInside(id self, SEL _cmd, CGPoint point, UIEvent *event) {
-    if ([self isHidden]) { return NO; }
+    if ([(UIView *)self isHidden]) { return NO; }
     CGRect card = NVGetRect(self, "cardRect");
     CGRect imp = NVGetRect(self, "importRect");
     BOOL hasCard = card.size.width > 0 && card.size.height > 0;
