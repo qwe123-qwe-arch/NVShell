@@ -30,8 +30,6 @@ static void *NVLoadUnityFramework(void) {
     return h;
 }
 
-// UnityFramework 的真实入口是 ObjC：+[UnityFramework getInstance] 然后
-// -runUIApplicationMainWithArgc:argv:
 static int NVLaunchUnityViaObjC(int argc, char *argv[]) {
     Class uf = NSClassFromString(@"UnityFramework");
     if (!uf) {
@@ -64,14 +62,12 @@ static int NVLaunchUnityViaObjC(int argc, char *argv[]) {
     return fn(inst, runSel, argc, argv);
 }
 
+// 只装不拦触摸的壳层：水波纹（sendEvent 旁路）+ 桌宠。
+// 不再挂全屏仿制首页，否则会盖住 Unity 并吃掉所有点击。
 static void NVScheduleShell(void) {
     NVPoisonNoticePrefs();
     NVTouchFXInstall();
 
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        NVOverlayInstall();
-    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         NVPetInstall();
