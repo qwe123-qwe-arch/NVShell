@@ -218,13 +218,6 @@ Text("点击上方卡片，开始你的第一次创作")
 .foregroundStyle(Color(white: 0.55))
 }
 .frame(maxWidth: .infinity)
-.overlay(alignment: .leading) {
-Button { showLoginCard = true } label: {
-NVMaxChibi(kind: .shark, size: 82)
-}
-.buttonStyle(.plain)
-.offset(x: -4, y: 22)
-}
 }
 }
 struct CurvedArrow: Shape {
