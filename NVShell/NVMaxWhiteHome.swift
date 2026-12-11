@@ -266,7 +266,7 @@ NVMaxHead(size: 66).nvPress(0.9)
 
 // 手绘感黄色五边形
 struct WobblyPentagon: Shape {
-static let pts: [CGPoint] = [
+static let unitPoints: [CGPoint] = [
 CGPoint(x: 0.50, y: 0.015),
 CGPoint(x: 0.965, y: 0.43),
 CGPoint(x: 0.79, y: 0.965),
@@ -275,7 +275,9 @@ CGPoint(x: 0.025, y: 0.45)
 ]
 func path(in rect: CGRect) -> Path {
 var p = Path()
-let ps = pts.map { CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height) }
+let ps = WobblyPentagon.unitPoints.map {
+CGPoint(x: rect.minX + $0.x * rect.width, y: rect.minY + $0.y * rect.height)
+}
 p.move(to: ps[0])
 for i in 1..<ps.count { p.addLine(to: ps[i]) }
 p.closeSubpath()
@@ -290,8 +292,8 @@ ForEach(0..<5, id: \.self) { i in
 Circle()
 .fill(Color(red: 1.0, green: 0.886, blue: 0.478))
 .frame(width: 12, height: 12)
-.position(x: WobblyPentagon.pts[i].x * g.size.width,
-y: WobblyPentagon.pts[i].y * g.size.height)
+.position(x: WobblyPentagon.unitPoints[i].x * g.size.width,
+y: WobblyPentagon.unitPoints[i].y * g.size.height)
 }
 }
 }
