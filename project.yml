@@ -20,7 +20,7 @@ targets:
     info:
       path: NVShell/Info.plist
       properties:
-        CFBundleDisplayName: NV MAX V0
+        CFBundleDisplayName: NV MAX
         UILaunchScreen: {}
         UIUserInterfaceStyle: Light
         UIStatusBarStyle: UIStatusBarStyleLightContent
