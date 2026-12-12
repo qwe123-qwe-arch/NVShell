@@ -50,6 +50,7 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           sed -i '' 's/NVMaxTrashView()/NVMaxTrashRealView()/g' NVShell/NVMaxWorld.swift
+          python3 patch_quality.py
 schemes:
   NVShell:
     build:
