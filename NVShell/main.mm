@@ -13,6 +13,12 @@ extern "C" int NVFallbackLaunch(int argc, char *argv[]);
 extern int NVFallbackLaunch(int argc, char *argv[]);
 #endif
 
+#ifdef __cplusplus
+extern "C" void NVEntryInstall(void);
+#else
+extern void NVEntryInstall(void);
+#endif
+
 // 包内放 nvunity.flag -> 主界面直接走 Unity 内核的 UGUI 首页（不套原生壳）。
 static BOOL NVUnityMainMode(void) {
     return [[NSBundle mainBundle] pathForResource:@"nvunity" ofType:@"flag"] != nil;
@@ -25,6 +31,11 @@ static void NVScheduleShell(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
         NVPetInstall();
+    });
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        NVEntryInstall();
     });
 }
 
