@@ -45,6 +45,11 @@ targets:
         CLANG_CXX_LIBRARY: libc++
         GCC_ENABLE_CPP_EXCEPTIONS: YES
         OTHER_LDFLAGS: $(inherited) -lc++ -Wl,-rpath,@executable_path/Frameworks
+    preBuildScripts:
+      - name: patch trash
+        basedOnDependencyAnalysis: false
+        script: |
+          sed -i '' 's/NVMaxTrashView()/NVMaxTrashRealView()/g' NVShell/NVMaxWorld.swift
 schemes:
   NVShell:
     build:
