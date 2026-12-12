@@ -121,25 +121,25 @@ Text("z")
 Spacer()
 
 Text("NodeVideo MAX")
-.font(.system(size: 22, weight: .black))
+.font(.system(size: 30, weight: .black))
 .foregroundStyle(Color(white: 0.05))
 
 Spacer()
 
 Image(systemName: "envelope")
-.font(.system(size: 18, weight: .medium))
+.font(.system(size: 22, weight: .medium))
 .foregroundStyle(Color(white: 0.07))
 .padding(.trailing, 15)
 .nvPress(0.88)
 
 Button { showAbout = true } label: {
 Image(systemName: "hexagon")
-.font(.system(size: 19, weight: .medium))
+.font(.system(size: 22, weight: .medium))
 .foregroundStyle(Color(white: 0.07))
 .nvPress(0.88)
 }
 }
-.padding(.top, 4)
+.padding(.top, 2)
 .padding(.bottom, 16)
 }
 
@@ -181,23 +181,23 @@ Rectangle().fill(Color.white.opacity(0.96))
 Rectangle().fill(Color.white.opacity(0.96))
 .frame(width: 1.6, height: 18)
 }
-.frame(width: 37, height: 37)
+.frame(width: 38, height: 38)
 
 Spacer(minLength: 0)
 
 Text("开始创作")
-.font(.system(size: 30, weight: .bold))
+.font(.system(size: 34, weight: .bold))
 .foregroundStyle(.white)
 Text("请再一次绽放您的才华吧!")
-.font(.system(size: 14, weight: .regular))
+.font(.system(size: 15, weight: .regular))
 .foregroundStyle(.white.opacity(0.80))
-.padding(.top, 10)
+.padding(.top, 8)
 }
 .padding(.leading, 22)
-.padding(.top, 16)
-.padding(.bottom, 16)
+.padding(.top, 18)
+.padding(.bottom, 20)
 }
-.frame(height: 162)
+.frame(height: 196)
 .contentShape(RoundedRectangle(cornerRadius: 16))
 .nvPress(0.97)
 .onTapGesture { inEditor = true }
@@ -206,25 +206,25 @@ Text("请再一次绽放您的才华吧!")
 private var projectsHeader: some View {
 HStack {
 Text("我的项目")
-.font(.system(size: 22, weight: .black))
+.font(.system(size: 26, weight: .black))
 .foregroundStyle(Color(white: 0.05))
 Spacer()
 Button { showImport = true } label: {
 HStack(spacing: 5) {
 Image(systemName: "square.and.arrow.down")
-.font(.system(size: 12, weight: .semibold))
+.font(.system(size: 13, weight: .semibold))
 Text("导入工程")
-.font(.system(size: 13, weight: .medium))
+.font(.system(size: 14, weight: .medium))
 }
 .foregroundStyle(Color(white: 0.22))
-.padding(.horizontal, 14)
-.padding(.vertical, 8)
+.padding(.horizontal, 15)
+.padding(.vertical, 9)
 .background(Color(white: 0.955))
 .clipShape(Capsule())
 .nvPress(0.92)
 }
 }
-.padding(.top, 22)
+.padding(.top, 26)
 }
 
 private var emptyState: some View {
@@ -233,31 +233,31 @@ VStack(spacing: 0) {
 ZStack {
 WobblyPentagon()
 .stroke(pencilYellow,
-style: StrokeStyle(lineWidth: 9, lineCap: .round, lineJoin: .round))
+style: StrokeStyle(lineWidth: 7, lineCap: .round, lineJoin: .round))
 PentagonDots()
 CurvedArrow()
-.stroke(accent, style: StrokeStyle(lineWidth: 3.2, lineCap: .round, lineJoin: .round))
-.frame(width: 58, height: 74)
-.offset(x: -6, y: -26)
+.stroke(accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+.frame(width: 50, height: 64)
+.offset(x: -4, y: -24)
 Text("还没有工程")
-.font(.system(size: 18, weight: .bold))
+.font(.system(size: 22, weight: .bold))
 .foregroundStyle(Color(white: 0.07))
-.offset(y: 40)
+.offset(y: 34)
 }
-.frame(width: 197, height: 160)
+.frame(width: 143, height: 140)
 Text("点击上方卡片，开始你的第一次创作")
-.font(.system(size: 14))
+.font(.system(size: 18))
 .foregroundStyle(Color(white: 0.55))
 .padding(.top, 2)
 }
 .frame(maxWidth: .infinity)
 
 Button { showLoginCard = true } label: {
-NVMaxHead(size: 66).nvPress(0.9)
+NVMaxHead(size: 84).nvPress(0.9)
 }
 .buttonStyle(.plain)
 .frame(maxWidth: .infinity, alignment: .leading)
-.offset(x: 8, y: 54)
+.offset(x: 0, y: 46)
 }
 .padding(.top, 2)
 .offset(y: -8)
@@ -291,7 +291,7 @@ GeometryReader { g in
 ForEach(0..<5, id: \.self) { i in
 Circle()
 .fill(Color(red: 1.0, green: 0.886, blue: 0.478))
-.frame(width: 12, height: 12)
+.frame(width: 11, height: 11)
 .position(x: WobblyPentagon.unitPoints[i].x * g.size.width,
 y: WobblyPentagon.unitPoints[i].y * g.size.height)
 }
