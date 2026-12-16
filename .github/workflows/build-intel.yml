@@ -1,0 +1,106 @@
+name: Build IPA Intel
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: App icon
+        run: |
+          ICON=NVShell/Assets.xcassets/AppIcon.appiconset
+          mkdir -p "$ICON"
+          printf '%s' '{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > "$ICON/Contents.json"
+          printf '%s' '{"info":{"author":"xcode","version":1}}' > NVShell/Assets.xcassets/Contents.json
+          if [ -f icon.b64a ]; then cat icon.b64a icon.b64b 2>/dev/null > icon.b64; fi
+          if [ -f icon.b64 ]; then
+            python3 -c "import base64;d=open('icon.b64','rb').read().replace(b'\\n',b'');open('icon.jpg','wb').write(base64.b64decode(d))" || true
+          else
+            curl -L -sS --retry 3 --retry-delay 2 -A "Mozilla/5.0" -o icon.jpg "https://aka.doubaocdn.com/s/cxttxIZbqb" || true
+          fi
+          echo "--- downloaded ---"; ls -l icon.jpg 2>&1; file icon.jpg 2>&1
+          ok=0
+          if [ -f icon.jpg ]; then
+            ftype=$(file -b icon.jpg 2>/dev/null || true)
+            case "$ftype" in
+              *Web/P*|*WebP*)
+                echo "WebP source, converting via qlmanage"
+                qlmanage -t -s 1024 -o . icon.jpg >/dev/null 2>&1 || true
+                [ -f icon.jpg.png ] && sips -s format png -z 1024 1024 icon.jpg.png --out "$ICON/icon-1024.png" >/dev/null 2>&1 && ok=1
+                ;;
+              *)
+                sips -s format png -z 1024 1024 icon.jpg --out "$ICON/icon-1024.png" >/dev/null 2>&1 && ok=1
+                ;;
+            esac
+          fi
+          if [ "$ok" != "1" ]; then
+            echo "图标源不可用，生成占位图"
+            python3 tools/mkicon.py "$ICON/icon-1024.png"
+          fi
+          ls -l "$ICON" || true
+      - name: Fetch OpenCV
+        run: |
+          curl -L -sS -o opencv.zip https://github.com/opencv/opencv/releases/download/4.10.0/opencv-4.10.0-ios-framework.zip
+          mkdir -p vendor
+          unzip -q opencv.zip -d vendor
+          ls vendor
+      - name: Fetch Unity payload
+        run: |
+          curl -L -sS --retry 3 -o v13.ipa "https://github.com/qwe123-qwe-arch/NVShell/releases/download/build-29/NVShell-unsigned.ipa"
+          unzip -q v13.ipa -d v13
+          APP=v13/Payload/NVShell.app
+          mkdir -p vendor/UnityPayload
+          cp -R "$APP/Frameworks/UnityFramework.framework" vendor/UnityPayload/
+          rm -rf vendor/UnityPayload/UnityFramework.framework/_CodeSignature
+          cp -R "$APP/Data" vendor/UnityPayload/Data
+          du -sh vendor/UnityPayload
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project NVShell.xcodeproj \
+            -scheme NVShell \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" 2>&1 | tee xcode.log | grep -E "error:|warning: .*opencv|BUILD" || true
+          grep -q "BUILD SUCCEEDED" xcode.log
+      - name: Publish failure log
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          { echo "=== step: icon ==="; ls -l NVShell/Assets.xcassets/AppIcon.appiconset 2>&1; [ -f icon.jpg ] && file icon.jpg; echo "=== errors ==="; grep -n "error:" xcode.log 2>/dev/null | head -80; echo "=== tail ==="; tail -c 8000 xcode.log 2>/dev/null; echo "=== xcodegen ==="; xcodegen --version 2>&1; } > err.txt || true
+          gh release delete log-${{ github.run_number }}-${{ github.run_attempt }} --yes 2>/dev/null || true
+          gh release create log-${{ github.run_number }}-${{ github.run_attempt }} err.txt \
+            --title "build log ${{ github.run_number }}" --notes "failure log"
+      - run: |
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/NVShell.app out/Payload/
+          cd out && zip -qr ../NVShell-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NVShell-ipa
+          path: NVShell-unsigned.ipa
+          if-no-files-found: error
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete build-${{ github.run_number }} --yes 2>/dev/null || true
+          gh release create build-${{ github.run_number }} NVShell-unsigned.ipa \
+            --title "NV Shell unsigned IPA (${{ github.run_number }})" \
+            --notes "NodeVideo 界面移植壳。含 OpenCV ORB + 本质矩阵 3D 相机解算。"
