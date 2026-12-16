@@ -15,6 +15,7 @@ extern int NVFallbackLaunch(int argc, char *argv[]);
 
 #ifdef __cplusplus
 extern "C" void NVEntryInstall(void);
+extern "C" void NVAndroidShellAttachToUnity(void);
 #else
 extern void NVEntryInstall(void);
 #endif
@@ -44,6 +45,7 @@ int main(int argc, char *argv[]) {
         NVScheduleShell();
         if (NVUnityMainMode()) {
             NSLog(@"NV: UGUI 首页模式");
+            NVAndroidShellAttachToUnity();
             int r = NVUnityMain(argc, argv);
             NSLog(@"NV: unity main returned %d", r);
         }

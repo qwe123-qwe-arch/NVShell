@@ -1,6 +1,7 @@
 #import <UIKit/UIKit.h>
 
-// Unity 全屏模式下浮一个 48pt 小圆钮，点它进 SwiftUI 壳（新世界/回收站/主题/状态栏/关于我们）。
+// Unity 全屏模式下浮一个 48pt 小圆钮，点它进 Android 外壳覆盖层（新世界/回收站/主题/状态栏/关于我们）。
+extern void NVAndroidShellOpen(void);
 @interface UIViewController (NVEntryShell)
 - (void)nvOpenShell;
 @end
@@ -31,6 +32,8 @@ static UIWindow *gNVEntryWindow = nil;
 }
 
 - (void)nvTapEntry {
+    NVAndroidShellOpen();
+    return;
     UIWindow *key = nil;
     for (UIWindow *w in UIApplication.sharedApplication.windows) {
         if (w == gNVEntryWindow) { continue; }
