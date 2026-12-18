@@ -1,0 +1,42 @@
+name: NVShell
+options:
+  bundleIdPrefix: com.winter
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  NVShell:
+    type: application
+    platform: iOS
+    sources:
+      - path: NVShell
+    info:
+      path: NVShell/Info.plist
+      properties:
+        CFBundleDisplayName: NV Turbo
+        CFBundleName: NV Turbo
+        CFBundleIdentifier: com.winter.nodevideo
+        CFBundleShortVersionString: "15.1"
+        CFBundleVersion: "32"
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIRequiresFullScreen: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.winter.nodevideo
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        SWIFT_VERSION: "5.0"
+schemes:
+  NVShell:
+    build:
+      targets:
+        NVShell: all
+    run:
+      config: Release
+    archive:
+      config: Release
